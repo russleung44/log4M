@@ -26,4 +26,4 @@ logs
 
 # Misc
 .DS_Store
-coverage/
+coverage/frontend-admin/scripts/*.png
