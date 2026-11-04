@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { message } from 'ant-design-vue'
+import { message } from '@/utils/naive'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 import { CategoryApi, type CategoryQueryParams } from '@/api'
 import type { Category, CreateCategoryDto, UpdateCategoryDto, PageResult, CategoryType } from '@/types'
 
@@ -58,11 +61,11 @@ export const useCategoryStore = defineStore('category', () => {
         pagination.value.current = pageData.current
         pagination.value.pageSize = pageData.size
       } else {
-        message.error(response.message || '获取分类列表失败')
+        message.error(response.message || t('store.categoryFetchListFailed'))
       }
     } catch (error) {
       console.error('Failed to fetch categories:', error)
-      message.error('获取分类列表失败')
+      message.error(t('store.categoryFetchListFailed'))
     } finally {
       loading.value = false
     }
@@ -79,11 +82,11 @@ export const useCategoryStore = defineStore('category', () => {
         allCategories.value = response.data
         console.log('更新后的 allCategories:', allCategories.value)
       } else {
-        message.error(response.msg || response.message || '获取所有分类失败')
+        message.error(response.msg || response.message || t('store.categoryFetchAllFailed'))
       }
     } catch (error) {
       console.error('Failed to fetch all categories:', error)
-      message.error('获取所有分类失败')
+      message.error(t('store.categoryFetchAllFailed'))
     } finally {
       loading.value = false
     }
@@ -117,12 +120,12 @@ export const useCategoryStore = defineStore('category', () => {
         currentCategory.value = response.data
         return response.data
       } else {
-        message.error(response.message || '获取分类详情失败')
+        message.error(response.message || t('store.categoryFetchDetailFailed'))
         return null
       }
     } catch (error) {
       console.error('Failed to fetch category:', error)
-      message.error('获取分类详情失败')
+      message.error(t('store.categoryFetchDetailFailed'))
       return null
     } finally {
       loading.value = false
@@ -135,18 +138,18 @@ export const useCategoryStore = defineStore('category', () => {
       const response = await CategoryApi.create(data)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('创建分类成功')
+        message.success(t('store.categoryCreateSuccess'))
         // 重新获取列表
         await fetchCategories()
         await fetchAllCategories()
         return response.data
       } else {
-        message.error(response.message || '创建分类失败')
+        message.error(response.message || t('store.categoryCreateFailed'))
         return null
       }
     } catch (error) {
       console.error('Failed to create category:', error)
-      message.error('创建分类失败')
+      message.error(t('store.categoryCreateFailed'))
       return null
     } finally {
       loading.value = false
@@ -159,18 +162,18 @@ export const useCategoryStore = defineStore('category', () => {
       const response = await CategoryApi.update(id, data)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('更新分类成功')
+        message.success(t('store.categoryUpdateSuccess'))
         // 重新获取列表
         await fetchCategories()
         await fetchAllCategories()
         return true
       } else {
-        message.error(response.message || '更新分类失败')
+        message.error(response.message || t('store.categoryUpdateFailed'))
         return false
       }
     } catch (error) {
       console.error('Failed to update category:', error)
-      message.error('更新分类失败')
+      message.error(t('store.categoryUpdateFailed'))
       return false
     } finally {
       loading.value = false
@@ -183,7 +186,7 @@ export const useCategoryStore = defineStore('category', () => {
       const response = await CategoryApi.delete(id)
 
       if (response.code === 200 || response.code === 0) {
-        message.success('删除分类成功')
+        message.success(t('store.categoryDeleteSuccess'))
         // 重新获取列表
         await fetchCategories()
         await fetchAllCategories()

@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { message } from 'ant-design-vue'
+import { message } from '@/utils/naive'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 import { AccountApi, type AccountQueryParams } from '@/api'
 import type { Account, PageResult } from '@/types'
 
@@ -48,11 +51,11 @@ export const useAccountStore = defineStore('account', () => {
         pagination.value.current = pageData.current
         pagination.value.pageSize = pageData.size
       } else {
-        message.error(response.message || '获取账户列表失败')
+        message.error(response.message || t('store.accountFetchListFailed'))
       }
     } catch (error) {
       console.error('Failed to fetch accounts:', error)
-      message.error('获取账户列表失败')
+      message.error(t('store.accountFetchListFailed'))
     } finally {
       loading.value = false
     }

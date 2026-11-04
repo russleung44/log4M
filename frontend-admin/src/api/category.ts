@@ -2,6 +2,7 @@ import http from '@/utils/http'
 import type {
   ApiResponse,
   Category,
+  CategoryKeyword,
   CreateCategoryDto,
   UpdateCategoryDto,
   PageResult
@@ -11,6 +12,8 @@ export interface CategoryQueryParams {
   current?: number
   size?: number
   keyword?: string
+  sortField?: string
+  sortOrder?: 'asc' | 'desc'
 }
 
 export class CategoryApi {
@@ -67,6 +70,30 @@ export class CategoryApi {
    */
   static async delete(id: number) {
     const response = await http.delete<ApiResponse<boolean>>(`/categories/${id}`)
+    return response.data
+  }
+
+  /**
+   * 获取指定分类的自动分类关键词
+   */
+  /**
+   * 各分类关联的账单数（key: 分类ID）
+   */
+  static async getBillCounts() {
+    const response = await http.get<ApiResponse<Record<string, number>>>('/categories/bill-counts')
+    return response.data
+  }
+
+  static async getKeywords(id: number) {
+    const response = await http.get<ApiResponse<CategoryKeyword[]>>(`/categories/${id}/keywords`)
+    return response.data
+  }
+
+  /**
+   * 添加自动分类关键词
+   */
+  static async addKeyword(id: number, keyword: string) {
+    const response = await http.post<ApiResponse<CategoryKeyword>>(`/categories/${id}/keywords`, { keyword })
     return response.data
   }
 }

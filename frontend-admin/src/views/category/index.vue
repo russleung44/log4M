@@ -1,22 +1,25 @@
 <template>
-  <div class="category-management">
+  <div class="page category-management">
     <DataTable
       :columns="columns"
       :data-source="categoryStore.categories"
       :loading="categoryStore.loading"
       :pagination="paginationConfig"
+      row-key="categoryId"
+      :action-width="200"
+      :selectable="false"
       @search="handleSearch"
       @change="handleTableChange"
       @edit="handleEdit"
       @delete="handleDelete"
     >
       <template #actions>
-        <a-space>
-          <a-button type="primary" @click="handleCreate">
-            <PlusOutlined />
-            新增分类
-          </a-button>
-        </a-space>
+        <n-button type="primary" @click="handleCreate">
+          <template #icon>
+            <n-icon><PlusOutlined /></n-icon>
+          </template>
+          {{ $t('category.create') }}
+        </n-button>
       </template>
 
       <template #categoryName="{ record }">
@@ -26,20 +29,45 @@
         </div>
       </template>
 
+      <template #billCount="{ record }">
+        <n-tag size="small" round :bordered="false">{{ billCounts[record.categoryId] ?? 0 }}</n-tag>
+      </template>
+
       <template #parentCategoryName="{ value }">
         <span v-if="value" class="parent-category">{{ value }}</span>
-        <span v-else class="root-category">根分类</span>
+        <span v-else class="root-category">{{ $t('category.rootCategory') }}</span>
+      </template>
+
+      <template #isDefault="{ value }">
+        <n-tag v-if="value" type="success" size="small" round :bordered="false">{{ $t('category.isDefault') }}</n-tag>
+        <span v-else class="muted-text">-</span>
+      </template>
+
+      <template #action="{ record }">
+        <n-space :size="12" :wrap="false">
+          <n-button text type="info" size="small" @click="handleKeywords(record)">
+            {{ $t('category.keywords') }}
+          </n-button>
+          <n-button text type="primary" size="small" @click="handleEdit(record)">
+            {{ $t('common.edit') }}
+          </n-button>
+          <n-popconfirm @positive-click="handleDelete(record)">
+            <template #trigger>
+              <n-button text type="error" size="small">{{ $t('common.delete') }}</n-button>
+            </template>
+            {{ $t('common.deleteConfirmTip') }}
+          </n-popconfirm>
+        </n-space>
       </template>
     </DataTable>
 
     <!-- 编辑弹窗 -->
-    <a-modal
-      v-model:open="editModalVisible"
-      :title="editMode === 'create' ? '新增分类' : '编辑分类'"
-      width="500px"
-      @ok="handleSave"
-      @cancel="handleCancel"
-      :confirm-loading="saving"
+    <n-modal
+      v-model:show="editModalVisible"
+      :title="editMode === 'create' ? t('category.createTitle') : t('category.editTitle')"
+      preset="card"
+      style="width: 500px; max-width: 92vw;"
+      :bordered="false"
     >
       <BaseForm
         ref="formRef"
@@ -48,66 +76,119 @@
         :loading="saving"
         :show-buttons="false"
       >
-        <a-form-item label="分类名称" name="categoryName">
-          <a-input
+        <n-form-item :label="$t('category.name')" path="categoryName">
+          <n-input
             v-model:value="formData.categoryName"
-            placeholder="请输入分类名称"
+            :placeholder="$t('category.namePlaceholder')"
           />
-        </a-form-item>
-        
-        <a-form-item label="父分类" name="parentCategoryId">
-          <a-tree-select
+        </n-form-item>
+
+        <n-form-item :label="$t('category.parent')" path="parentCategoryId">
+          <n-tree-select
             v-model:value="formData.parentCategoryId"
-            :tree-data="categoryTreeData"
-            placeholder="请选择父分类（可选）"
-            allow-clear
-            tree-default-expand-all
+            :options="categoryTreeData"
+            :placeholder="$t('category.parentPlaceholder')"
+            clearable
+            default-expand-all
           />
-        </a-form-item>
+        </n-form-item>
       </BaseForm>
-    </a-modal>
+
+      <template #footer>
+        <n-space justify="end">
+          <n-button @click="handleCancel">{{ $t('common.cancel') }}</n-button>
+          <n-button type="primary" :loading="saving" @click="handleSave">{{ $t('common.save') }}</n-button>
+        </n-space>
+      </template>
+    </n-modal>
+
+    <n-modal
+      v-model:show="keywordModalVisible"
+      :title="t('category.keywordModalTitle', { name: keywordCategory?.categoryName || '' })"
+      preset="card"
+      style="width: 520px; max-width: 92vw;"
+      :bordered="false"
+    >
+      <n-spin :show="keywordLoading">
+        <div class="keyword-list">
+          <n-tag
+            v-for="item in categoryKeywords"
+            :key="item.categoryKeywordId"
+            size="small"
+            round
+            :bordered="false"
+            class="keyword-tag"
+          >
+            {{ item.keyword }}
+          </n-tag>
+          <n-empty v-if="!keywordLoading && categoryKeywords.length === 0" :description="$t('category.noKeywords')" />
+        </div>
+        <n-input-group>
+          <n-input
+            v-model:value="newKeyword"
+            :placeholder="$t('category.keywordPlaceholder')"
+            :maxlength="255"
+            :disabled="keywordSaving"
+            @keydown.enter="handleAddKeyword"
+          />
+          <n-button type="primary" :loading="keywordSaving" @click="handleAddKeyword">
+            {{ $t('category.addKeyword') }}
+          </n-button>
+        </n-input-group>
+        <div class="keyword-tip">{{ $t('category.keywordTip') }}</div>
+      </n-spin>
+    </n-modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { message } from 'ant-design-vue'
+import { message } from '@/utils/naive'
+import { useI18n } from 'vue-i18n'
 import { PlusOutlined } from '@ant-design/icons-vue'
 
 import { DataTable, BaseForm } from '@/components'
 import { useCategoryStore } from '@/stores'
-import type { Category, CreateCategoryDto, UpdateCategoryDto } from '@/types'
+import { CategoryApi } from '@/api'
+import type { Category, CategoryKeyword, CreateCategoryDto, UpdateCategoryDto } from '@/types'
 
+const { t } = useI18n()
 const categoryStore = useCategoryStore()
 
 // 表格配置
-const columns = [
+const columns = computed(() => [
   {
-    title: '分类名称',
+    title: t('category.colName'),
     dataIndex: 'categoryName',
     key: 'categoryName'
   },
   {
-    title: '父分类',
+    title: t('category.colParent'),
     dataIndex: 'parentCategoryName',
     key: 'parentCategoryName'
   },
   {
-    title: '排序',
+    title: t('category.colBillCount'),
+    key: 'billCount',
+    width: 100,
+    sorter: true
+  },
+  {
+    title: t('category.colSort'),
     dataIndex: 'sort',
     key: 'sort'
   },
   {
-    title: '是否默认',
+    title: t('category.colIsDefault'),
     dataIndex: 'isDefault',
     key: 'isDefault'
   },
   {
-    title: '创建时间',
+    title: t('common.creationTime'),
     dataIndex: 'crTime',
     key: 'crTime'
   }
-]
+])
 
 // 响应式数据
 const editModalVisible = ref(false)
@@ -115,6 +196,13 @@ const editMode = ref<'create' | 'edit'>('create')
 const currentRecord = ref<Category | null>(null)
 const saving = ref(false)
 const formRef = ref()
+const keywordModalVisible = ref(false)
+const keywordLoading = ref(false)
+const keywordSaving = ref(false)
+const keywordCategory = ref<Category | null>(null)
+const categoryKeywords = ref<CategoryKeyword[]>([])
+const newKeyword = ref('')
+const billCounts = ref<Record<string, number>>({})
 
 const formData = reactive({
   categoryName: '',
@@ -123,8 +211,8 @@ const formData = reactive({
 
 const formRules = {
   categoryName: [
-    { required: true, message: '请输入分类名称' },
-    { min: 1, max: 50, message: '分类名称长度在1-50个字符' }
+    { required: true, message: t('category.nameRequired') },
+    { min: 1, max: 50, message: t('category.nameLength') }
   ]
 }
 
@@ -151,8 +239,7 @@ const categoryTreeData = computed(() => {
       .map(cat => {
         const children = buildTree(categories, cat.categoryId)
         return {
-          title: cat.categoryName,
-          value: cat.categoryId,
+          label: cat.categoryName,
           key: cat.categoryId,
           ...(children.length > 0 && { children })
         }
@@ -169,14 +256,40 @@ const paginationConfig = computed(() => ({
 }))
 
 // 方法
+const fetchBillCounts = async () => {
+  try {
+    const response = await CategoryApi.getBillCounts()
+    if (response.code === 200 || response.code === 0 || response.code === 1) {
+      billCounts.value = response.data || {}
+    }
+  } catch (error) {
+    console.error('获取分类账单数失败:', error)
+  }
+}
+
 const handleSearch = (keyword: string) => {
   // 实现搜索逻辑
   console.log('搜索分类:', keyword)
 }
 
-const handleTableChange = (pagination: any, filters: any, sorter: any) => {
-  categoryStore.setPagination(pagination.current, pagination.pageSize)
-  categoryStore.fetchCategories()
+const sortState = ref<{ field: string | null; order: 'asc' | 'desc' | null }>({ field: null, order: null })
+
+const handleTableChange = (pagination: any, _filters: any, sorter: any) => {
+  if (sorter && sorter.field) {
+    sortState.value = {
+      field: sorter.field,
+      order: sorter.order === 'ascend' ? 'asc' : sorter.order === 'descend' ? 'desc' : null
+    }
+  } else {
+    sortState.value = { field: null, order: null }
+  }
+  // 排序变化时重置到第一页
+  const page = sortState.value.field ? 1 : pagination.current
+  categoryStore.setPagination(page, pagination.pageSize)
+  categoryStore.fetchCategories({
+    sortField: sortState.value.field ?? undefined,
+    sortOrder: sortState.value.order ?? undefined
+  })
 }
 
 const handleCreate = async () => {
@@ -195,21 +308,64 @@ const handleEdit = async (record: Category) => {
   formData.parentCategoryId = record.parentCategoryId !== null ? record.parentCategoryId : undefined
   // 获取所有分类用于父分类选择
   await categoryStore.fetchAllCategories()
-  console.log('分类数据:', categoryStore.categories)
-  console.log('第一个分类的 parentCategoryId:', categoryStore.categories[0]?.parentCategoryId)
-  console.log('树形数据:', categoryTreeData.value)
   editModalVisible.value = true
 }
 
 const handleDelete = (record: Category) => {
-  categoryStore.deleteCategory(record.categoryId)
+  categoryStore.deleteCategory(record.categoryId).then(fetchBillCounts)
+}
+
+const handleKeywords = async (record: Category) => {
+  keywordCategory.value = record
+  newKeyword.value = ''
+  keywordModalVisible.value = true
+  keywordLoading.value = true
+  try {
+    const response = await CategoryApi.getKeywords(record.categoryId)
+    if (response.code === 200 || response.code === 0 || response.code === 1) {
+      categoryKeywords.value = response.data || []
+    }
+  } catch (error) {
+    console.error('获取分类关键词失败:', error)
+  } finally {
+    keywordLoading.value = false
+  }
+}
+
+const handleAddKeyword = async () => {
+  const keyword = newKeyword.value.trim()
+  if (!keywordCategory.value || !keyword) {
+    message.warning(t('category.keywordRequired'))
+    return
+  }
+
+  keywordSaving.value = true
+  try {
+    const response = await CategoryApi.addKeyword(keywordCategory.value.categoryId, keyword)
+    if (response.code === 200 || response.code === 0 || response.code === 1) {
+      const exists = categoryKeywords.value.some(item => item.categoryKeywordId === response.data.categoryKeywordId)
+      if (!exists) {
+        categoryKeywords.value.push(response.data)
+      }
+      newKeyword.value = ''
+      message.success(response.msg || t('category.keywordAdded'))
+    }
+  } catch (error) {
+    console.error('添加分类关键词失败:', error)
+  } finally {
+    keywordSaving.value = false
+  }
 }
 
 const handleSave = async () => {
   try {
     await formRef.value?.validate()
-    saving.value = true
+  } catch (error) {
+    return
+  }
 
+  saving.value = true
+  try {
     const data: CreateCategoryDto | UpdateCategoryDto = {
       categoryName: formData.categoryName,
       parentCategoryId: formData.parentCategoryId || null, // undefined 转为 null
@@ -222,6 +378,7 @@ const handleSave = async () => {
       await categoryStore.updateCategory(currentRecord.value!.categoryId, data as UpdateCategoryDto)
     }
 
+    await fetchBillCounts()
     editModalVisible.value = false
     resetForm()
   } catch (error) {
@@ -244,38 +401,45 @@ const resetForm = () => {
 
 // 生命周期
 onMounted(async () => {
-  await categoryStore.fetchCategories()
+  await Promise.all([
+    categoryStore.fetchCategories(),
+    fetchBillCounts()
+  ])
 })
 </script>
 
 <style scoped>
-.category-management {
-  padding: 24px;
-  padding-left: 70px; /* 为左上角的home图标留出空间 */
-}
-
 .category-name {
   display: flex;
   align-items: center;
 }
 
 .sub-category {
-  color: #8c8c8c;
+  color: var(--text-3);
   margin-right: 4px;
 }
 
 .parent-category {
-  color: #1890ff;
+  color: var(--accent);
 }
 
-.root-category {
-  color: #8c8c8c;
+.root-category,
+.muted-text {
+  color: var(--text-3);
 }
 
-@media (max-width: 768px) {
-  .category-management {
-    padding: 16px;
-    padding-left: 60px; /* 移动端为home图标留出空间 */
-  }
+.keyword-list {
+  min-height: 64px;
+  margin-bottom: 20px;
+}
+
+.keyword-tag {
+  margin: 0 8px 8px 0;
+}
+
+.keyword-tip {
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 12px;
 }
 </style>

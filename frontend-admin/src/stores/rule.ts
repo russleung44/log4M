@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { message } from 'ant-design-vue'
+import { message } from '@/utils/naive'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 import { RuleApi, type RuleQueryParams, type RuleTestRequest } from '@/api'
 import type { Rule, CreateRuleDto, UpdateRuleDto, PageResult } from '@/types'
 
@@ -58,11 +61,11 @@ export const useRuleStore = defineStore('rule', () => {
         pagination.value.current = pageData.current
         pagination.value.pageSize = pageData.size
       } else {
-        message.error(response.message || '获取规则列表失败')
+        message.error(response.message || t('store.ruleFetchListFailed'))
       }
     } catch (error) {
       console.error('Failed to fetch rules:', error)
-      message.error('获取规则列表失败')
+      message.error(t('store.ruleFetchListFailed'))
     } finally {
       loading.value = false
     }
@@ -77,12 +80,12 @@ export const useRuleStore = defineStore('rule', () => {
         currentRule.value = response.data
         return response.data
       } else {
-        message.error(response.message || '获取规则详情失败')
+        message.error(response.message || t('store.ruleFetchDetailFailed'))
         return null
       }
     } catch (error) {
       console.error('Failed to fetch rule:', error)
-      message.error('获取规则详情失败')
+      message.error(t('store.ruleFetchDetailFailed'))
       return null
     } finally {
       loading.value = false
@@ -95,17 +98,17 @@ export const useRuleStore = defineStore('rule', () => {
       const response = await RuleApi.create(data)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('创建规则成功')
+        message.success(t('store.ruleCreateSuccess'))
         // 重新获取列表
         await fetchRules()
         return response.data
       } else {
-        message.error(response.message || '创建规则失败')
+        message.error(response.message || t('store.ruleCreateFailed'))
         return null
       }
     } catch (error) {
       console.error('Failed to create rule:', error)
-      message.error('创建规则失败')
+      message.error(t('store.ruleCreateFailed'))
       return null
     } finally {
       loading.value = false
@@ -118,17 +121,17 @@ export const useRuleStore = defineStore('rule', () => {
       const response = await RuleApi.update(id, data)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('更新规则成功')
+        message.success(t('store.ruleUpdateSuccess'))
         // 重新获取列表
         await fetchRules()
         return true
       } else {
-        message.error(response.message || '更新规则失败')
+        message.error(response.message || t('store.ruleUpdateFailed'))
         return false
       }
     } catch (error) {
       console.error('Failed to update rule:', error)
-      message.error('更新规则失败')
+      message.error(t('store.ruleUpdateFailed'))
       return false
     } finally {
       loading.value = false
@@ -141,17 +144,17 @@ export const useRuleStore = defineStore('rule', () => {
       const response = await RuleApi.delete(id)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('删除规则成功')
+        message.success(t('store.ruleDeleteSuccess'))
         // 重新获取列表
         await fetchRules()
         return true
       } else {
-        message.error(response.message || '删除规则失败')
+        message.error(response.message || t('store.ruleDeleteFailed'))
         return false
       }
     } catch (error) {
       console.error('Failed to delete rule:', error)
-      message.error('删除规则失败')
+      message.error(t('store.ruleDeleteFailed'))
       return false
     } finally {
       loading.value = false
@@ -164,17 +167,17 @@ export const useRuleStore = defineStore('rule', () => {
       const response = await RuleApi.toggleRule(id)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('切换规则状态成功')
+        message.success(t('store.ruleToggleSuccess'))
         // 重新获取列表
         await fetchRules()
         return true
       } else {
-        message.error(response.message || '切换规则状态失败')
+        message.error(response.message || t('store.ruleToggleFailed'))
         return false
       }
     } catch (error) {
       console.error('Failed to toggle rule:', error)
-      message.error('切换规则状态失败')
+      message.error(t('store.ruleToggleFailed'))
       return false
     } finally {
       loading.value = false
@@ -189,12 +192,12 @@ export const useRuleStore = defineStore('rule', () => {
       if (response.code === 200 || response.code === 0) {
         return response.data
       } else {
-        message.error(response.message || '测试规则失败')
+        message.error(response.message || t('store.ruleTestFailed'))
         return null
       }
     } catch (error) {
       console.error('Failed to test rule:', error)
-      message.error('测试规则失败')
+      message.error(t('store.ruleTestFailed'))
       return null
     } finally {
       loading.value = false

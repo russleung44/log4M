@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { message } from 'ant-design-vue'
+import { message } from '@/utils/naive'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 import { UserApi, type UserQueryParams } from '@/api'
 import type { User, PageResult } from '@/types'
 
@@ -47,11 +50,11 @@ export const useUserStore = defineStore('user', () => {
         pagination.value.current = pageData.current
         pagination.value.pageSize = pageData.size
       } else {
-        message.error(response.message || '获取用户列表失败')
+        message.error(response.message || t('store.userFetchListFailed'))
       }
     } catch (error) {
       console.error('Failed to fetch users:', error)
-      message.error('获取用户列表失败')
+      message.error(t('store.userFetchListFailed'))
     } finally {
       loading.value = false
     }

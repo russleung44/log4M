@@ -1,5 +1,8 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios'
-import { message } from 'ant-design-vue'
+import { message } from '@/utils/naive'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 import type { ApiResponse } from '@/types'
 
 // 创建axios实例
@@ -34,8 +37,8 @@ http.interceptors.response.use(
 
     // 处理业务错误
     if (data.code !== 200 && data.code !== 1 && data.code !== 0) {
-      message.error(data.message || '请求失败')
-      return Promise.reject(new Error(data.message || '请求失败'))
+      message.error(data.message || t('http.requestFailed'))
+      return Promise.reject(new Error(data.message || t('http.requestFailed')))
     }
 
     return response
@@ -63,27 +66,27 @@ http.interceptors.response.use(
       // 其他情况按状态码处理
       switch (response.status) {
         case 400:
-          message.error('请求参数错误')
+          message.error(t('http.badRequest'))
           break
         case 401:
-          message.error('未授权，请重新登录')
+          message.error(t('http.unauthorized'))
           break
         case 403:
-          message.error('拒绝访问')
+          message.error(t('http.forbidden'))
           break
         case 404:
-          message.error('请求的资源不存在')
+          message.error(t('http.notFound'))
           break
         case 500:
-          message.error('服务器内部错误')
+          message.error(t('http.serverError'))
           break
         default:
-          message.error(`请求失败 ${response.status}`)
+          message.error(t('http.statusFailed', { status: response.status }))
       }
     } else if (error.request) {
-      message.error('网络错误，请检查网络连接')
+      message.error(t('http.networkError'))
     } else {
-      message.error('请求失败: ' + (error.message || '未知错误'))
+      message.error(t('http.unknownError', { message: error.message || 'unknown' }))
     }
 
     return Promise.reject(error)

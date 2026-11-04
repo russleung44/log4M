@@ -1,44 +1,36 @@
 <template>
-  <a-card :loading="loading" class="statistic-card">
-    <template #title>
-      <div class="card-title">
-        <a-avatar :style="{ backgroundColor: color }" :size="32">
-          <template #icon>
-            <component :is="icon" />
-          </template>
-        </a-avatar>
-        <span class="title-text">{{ title }}</span>
+  <n-card :loading="loading" class="statistic-card" :bordered="false">
+    <div class="statistic-header">
+      <div class="statistic-icon" :style="{ background: iconBackground }">
+        <n-icon :size="18" color="#ffffff">
+          <component :is="icon" />
+        </n-icon>
       </div>
-    </template>
-    
-    <div class="statistic-content">
-      <div class="main-value">
-        <a-statistic
-          :value="value"
-          :precision="precision"
-          :suffix="suffix"
-          :prefix="prefix"
-          :value-style="valueStyle"
-        />
-      </div>
-      
-      <div v-if="trend !== undefined" class="trend-info">
-        <span :class="['trend-indicator', trendClass]">
-          <arrow-up-outlined v-if="trend > 0" />
-          <arrow-down-outlined v-if="trend < 0" />
-          <minus-outlined v-if="trend === 0" />
-          {{ Math.abs(trend) }}%
-        </span>
-        <span class="trend-label">{{ trendLabel }}</span>
-      </div>
-      
-      <div v-if="extra" class="extra-info">
-        <slot name="extra">
-          <span class="extra-text">{{ extra }}</span>
-        </slot>
-      </div>
+      <span class="statistic-title">{{ title }}</span>
     </div>
-  </a-card>
+
+    <div class="statistic-value" :style="{ color: valueColor }">
+      <span v-if="prefix" class="value-prefix">{{ prefix }}</span>{{ displayValue }}<span v-if="suffix" class="value-suffix">{{ suffix }}</span>
+    </div>
+
+    <div v-if="trend !== undefined" class="trend-info">
+      <span :class="['trend-indicator', trendClass]">
+        <n-icon :size="13">
+          <ArrowUpOutlined v-if="trend > 0" />
+          <ArrowDownOutlined v-if="trend < 0" />
+          <MinusOutlined v-if="trend === 0" />
+        </n-icon>
+        {{ Math.abs(trend) }}%
+      </span>
+      <span class="trend-label">{{ trendLabel ?? $t('common.trendLabel') }}</span>
+    </div>
+
+    <div v-if="extra || $slots.extra" class="extra-info">
+      <slot name="extra">
+        <span class="extra-text">{{ extra }}</span>
+      </slot>
+    </div>
+  </n-card>
 </template>
 
 <script setup lang="ts">
@@ -61,11 +53,26 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  color: '#1890ff',
+  color: '#6366F1',
   precision: 0,
   loading: false,
-  trendLabel: '较上期',
+  trendLabel: undefined,
   valueStyle: () => ({})
+})
+
+const iconBackground = computed(() => {
+  return `linear-gradient(135deg, ${props.color} 0%, ${props.color}B3 100%)`
+})
+
+const displayValue = computed(() => {
+  if (typeof props.value === 'number') {
+    return props.value.toFixed(props.precision)
+  }
+  return props.value
+})
+
+const valueColor = computed(() => {
+  return (props.valueStyle as any)?.color || 'var(--text-1)'
 })
 
 const trendClass = computed(() => {
@@ -79,66 +86,98 @@ const trendClass = computed(() => {
 <style scoped>
 .statistic-card {
   height: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.card-title {
+.statistic-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.statistic-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
-.title-text {
-  font-size: 16px;
+.statistic-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.statistic-title {
+  font-size: 13px;
   font-weight: 500;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text-2);
 }
 
-.statistic-content {
-  padding: 8px 0;
+.statistic-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
 }
 
-.main-value {
-  margin-bottom: 12px;
+.value-prefix,
+.value-suffix {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0 2px;
+  color: var(--text-3);
 }
 
 .trend-info {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-top: 10px;
 }
 
 .trend-indicator {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 500;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
 }
 
 .trend-up {
-  color: #52c41a;
+  color: var(--income);
+  background: rgba(16, 185, 129, 0.1);
 }
 
 .trend-down {
-  color: #ff4d4f;
+  color: var(--expense);
+  background: rgba(239, 68, 68, 0.1);
 }
 
 .trend-stable {
-  color: #8c8c8c;
+  color: var(--text-2);
+  background: rgba(107, 114, 128, 0.1);
 }
 
 .trend-label {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
 }
 
 .extra-info {
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .extra-text {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-3);
 }
 </style>

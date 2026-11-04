@@ -2,106 +2,84 @@
   <div class="data-table">
     <!-- 搜索和操作区域 -->
     <div v-if="showSearch || showActions" class="table-header">
-      <div class="search-pagination-area">
-        <a-input-search
-          v-if="showSearch"
-          v-model:value="searchValue"
-          :placeholder="searchPlaceholder"
-          style="width: 300px"
-          @search="handleSearch"
-        />
-        <a-space v-if="paginationConfig && paginationConfig.total > 0" :size="8" style="margin-left: 16px;">
-          <a-button
-            size="small"
-            :disabled="paginationConfig.current <= 1"
-            @click="handlePrevPage"
-          >
-            上一页
-          </a-button>
-          <a-button
-            size="small"
-            :disabled="paginationConfig.current >= Math.ceil(paginationConfig.total / paginationConfig.pageSize)"
-            @click="handleNextPage"
-          >
-            下一页
-          </a-button>
-        </a-space>
+      <div class="search-area">
+        <n-input-group v-if="showSearch" class="search-group">
+          <n-input
+            v-model:value="searchValue"
+            :placeholder="searchPlaceholder ?? $t('common.searchPlaceholder')"
+            clearable
+            @keydown.enter="handleSearch"
+          />
+          <n-button type="primary" ghost @click="handleSearch">
+            {{ $t('common.search') }}
+          </n-button>
+        </n-input-group>
       </div>
       <div class="action-area">
         <slot name="actions" :selected-rows="selectedRows" />
       </div>
     </div>
-    
+
     <!-- 表格 -->
-    <a-table
-      v-bind="$attrs"
-      :columns="computedColumns"
-      :data-source="dataSource"
-      :pagination="paginationConfig"
+    <n-data-table
+      :columns="naiveColumns"
+      :data="dataSource"
       :loading="loading"
-      :row-selection="rowSelection"
-      :scroll="scroll"
-      @change="handleTableChange"
-    >
-      <!-- 动态插槽 -->
-      <template v-for="column in columns" #[column.dataIndex]="{ record, index }" :key="column.dataIndex">
-        <slot
-          :name="column.dataIndex"
-          :record="record"
-          :value="record[column.dataIndex]"
-          :index="index"
-        >
-          {{ record[column.dataIndex] }}
-        </slot>
-      </template>
-      
-      <!-- 操作列 -->
-      <template v-if="showActions" #action="{ record, index }">
-        <slot name="action" :record="record" :index="index">
-          <a-space>
-            <a-button type="link" size="small" @click="$emit('edit', record)">
-              编辑
-            </a-button>
-            <a-popconfirm
-              title="确定要删除这条记录吗？"
-              @confirm="$emit('delete', record)"
-            >
-              <a-button type="link" danger size="small">
-                删除
-              </a-button>
-            </a-popconfirm>
-          </a-space>
-        </slot>
-      </template>
-    </a-table>
+      :pagination="paginationProps"
+      :row-key="(row: any) => row[rowKey]"
+      :checked-row-keys="checkedRowKeys"
+      :scroll-x="scrollX"
+      remote
+      class="table-body"
+      @update:checked-row-keys="handleCheckedChange"
+      @update:sorter="handleSorterChange"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import type { TableColumnsType, TableProps } from 'ant-design-vue'
+import { ref, computed, useSlots, h } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { NButton, NPopconfirm, NSpace } from 'naive-ui'
+
+interface ColumnDef {
+  title: string
+  dataIndex?: string
+  key?: string
+  width?: number
+  ellipsis?: boolean
+  sorter?: boolean
+  align?: string
+}
 
 interface Props {
-  columns: TableColumnsType
+  columns: ColumnDef[]
   dataSource?: any[]
   loading?: boolean
   showSearch?: boolean
   searchPlaceholder?: string
   showActions?: boolean
+  actionWidth?: number
   selectable?: boolean
-  pagination?: TableProps['pagination']
-  scroll?: TableProps['scroll']
+  rowKey?: string
+  pagination?: false | { current?: number; pageSize?: number; total?: number }
+  scroll?: { x?: number }
 }
 
 const props = withDefaults(defineProps<Props>(), {
   dataSource: () => [],
   loading: false,
   showSearch: true,
-  searchPlaceholder: '请输入搜索关键词',
+  searchPlaceholder: undefined,
   showActions: true,
+  actionWidth: 140,
   selectable: true,
+  rowKey: 'id',
+  pagination: false,
   scroll: undefined
 })
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   search: [keyword: string]
@@ -111,98 +89,121 @@ const emit = defineEmits<{
   selectionChange: [selectedRowKeys: (string | number)[], selectedRows: any[]]
 }>()
 
-const searchValue = ref('')
-const selectedRowKeys = ref<(string | number)[]>([])
-const selectedRows = ref<any[]>([])
+const slots = useSlots()
 
-const computedColumns = computed(() => {
-  const cols = [...props.columns]
-  if (props.showActions && !cols.find(col => col.key === 'action')) {
+const searchValue = ref('')
+const checkedRowKeys = ref<(string | number)[]>([])
+const selectedRows = ref<any[]>([])
+const currentSorter = ref<any>(null)
+
+const colKeyOf = (col: ColumnDef) => col.key ?? col.dataIndex ?? ''
+
+const naiveColumns = computed(() => {
+  const cols: any[] = []
+  if (props.selectable) {
+    cols.push({ type: 'selection' })
+  }
+  for (const col of props.columns) {
+    const key = colKeyOf(col)
     cols.push({
-      title: '操作',
+      title: col.title,
+      key,
+      width: col.width,
+      align: col.align,
+      sorter: col.sorter ? true : undefined,
+      ellipsis: col.ellipsis ? { tooltip: true } : undefined,
+      render: (row: any, index: number) => {
+        const slot = slots[key]
+        if (slot) {
+          return slot({ record: row, value: row[col.dataIndex ?? key], index })
+        }
+        return row[col.dataIndex ?? key] ?? ''
+      }
+    })
+  }
+  if (props.showActions && !props.columns.find(col => colKeyOf(col) === 'action')) {
+    cols.push({
+      title: t('common.action'),
       key: 'action',
+      width: props.actionWidth,
       fixed: 'right',
-      width: 120,
-      slots: { customRender: 'action' }
+      render: (row: any, index: number) => {
+        const slot = slots.action
+        if (slot) {
+          return slot({ record: row, index })
+        }
+        return h(NSpace, {}, {
+          default: () => [
+            h(NButton, {
+              text: true,
+              type: 'primary',
+              size: 'small',
+              onClick: () => emit('edit', row)
+            }, { default: () => '编辑' }),
+            h(NPopconfirm, {
+              onPositiveClick: () => emit('delete', row)
+            }, {
+              trigger: () => h(NButton, { text: true, type: 'error', size: 'small' }, { default: () => t('common.delete') }),
+              default: () => t('common.deleteConfirmTip')
+            })
+          ]
+        })
+      }
     })
   }
   return cols
 })
 
-const paginationConfig = computed(() => {
+const paginationProps = computed(() => {
   if (props.pagination === false) return false
-
-  const pageSize = Number(props.pagination?.pageSize) || 20
-  const total = Number(props.pagination?.total) || 0
-  const current = Number(props.pagination?.current) || 1
-
   return {
-    current,
-    pageSize,
-    total,
-    pageSizeOptions: ['10', '20', '50', '100', '200'],
-    showSizeChanger: true,
-    showQuickJumper: true,
-    showTotal: (total: number, range: [number, number]) => {
-      const totalPage = Math.ceil(total / pageSize)
-      return `第 ${range[0]}-${range[1]} 条，共 ${total} 条 / ${totalPage} 页`
+    page: Number(props.pagination?.current) || 1,
+    pageSize: Number(props.pagination?.pageSize) || 20,
+    itemCount: Number(props.pagination?.total) || 0,
+    showSizePicker: true,
+    pageSizes: [10, 20, 50, 100, 200],
+    prefix: ({ itemCount }: { itemCount: number }) => t('common.totalItems', { n: itemCount }),
+    onChange: (page: number) => {
+      emit('change', { current: page, pageSize: paginationPageSize() }, {}, currentSorter.value)
     },
-    size: 'small'
-  }
-})
-
-const rowSelection = computed(() => {
-  if (!props.selectable) return undefined
-  return {
-    selectedRowKeys: selectedRowKeys.value,
-    onChange: (keys: (string | number)[], rows: any[]) => {
-      selectedRowKeys.value = keys
-      selectedRows.value = rows
-      emit('selectionChange', keys, rows)
+    'onUpdate:pageSize': (pageSize: number) => {
+      emit('change', { current: 1, pageSize }, {}, currentSorter.value)
     }
   }
 })
 
-const handleSearch = (value: string) => {
-  emit('search', value)
+const paginationPageSize = () => Number(props.pagination?.pageSize) || 20
+
+const handleSearch = () => {
+  emit('search', searchValue.value)
 }
 
-const handleTableChange = (pagination: any, filters: any, sorter: any) => {
-  emit('change', pagination, filters, sorter)
+const handleCheckedChange = (keys: (string | number)[]) => {
+  checkedRowKeys.value = keys
+  selectedRows.value = props.dataSource.filter(row => keys.includes(row[props.rowKey]))
+  emit('selectionChange', keys, selectedRows.value)
 }
 
-const handlePrevPage = () => {
-  if (paginationConfig.value && paginationConfig.value.current > 1) {
-    emit('change', {
-      current: paginationConfig.value.current - 1,
-      pageSize: paginationConfig.value.pageSize
-    }, {}, {})
-  }
-}
-
-const handleNextPage = () => {
-  if (paginationConfig.value) {
-    const totalPages = Math.ceil(paginationConfig.value.total / paginationConfig.value.pageSize)
-    if (paginationConfig.value.current < totalPages) {
-      emit('change', {
-        current: paginationConfig.value.current + 1,
-        pageSize: paginationConfig.value.pageSize
-      }, {}, {})
-    }
-  }
+const handleSorterChange = (options: any) => {
+  currentSorter.value = options.order
+    ? { field: options.columnKey, order: options.order }
+    : { field: null, sortOrder: null, order: null }
+  emit('change', { current: props.pagination?.current ?? 1, pageSize: paginationPageSize() }, {}, currentSorter.value)
 }
 
 defineExpose({
-  selectedRowKeys,
+  selectedRowKeys: checkedRowKeys,
   selectedRows
 })
 </script>
 
 <style scoped>
 .data-table {
-  background: #fff;
-  padding: 16px;
-  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 16px 20px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .table-header {
@@ -210,15 +211,22 @@ defineExpose({
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.search-pagination-area {
+.search-area {
   display: flex;
   align-items: center;
+}
+
+.search-group {
+  width: 300px;
 }
 
 .action-area {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 </style>

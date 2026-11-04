@@ -1,54 +1,62 @@
 <template>
-  <div class="rule-management">
+  <div class="page rule-management">
     <DataTable
       :columns="columns"
       :data-source="ruleStore.rules"
       :loading="ruleStore.loading"
       :pagination="paginationConfig"
+      row-key="ruleId"
+      :selectable="false"
       @search="handleSearch"
       @change="handleTableChange"
       @edit="handleEdit"
       @delete="handleDelete"
     >
       <template #actions>
-        <a-space>
-          <a-button type="primary" @click="handleCreate">
-            <PlusOutlined />
-            新增规则
-          </a-button>
-          <a-button @click="showTestModal">
-            <ExperimentOutlined />
-            测试规则
-          </a-button>
-        </a-space>
+        <n-space>
+          <n-button type="primary" @click="handleCreate">
+            <template #icon>
+              <n-icon><PlusOutlined /></n-icon>
+            </template>
+            {{ $t('rule.create') }}
+          </n-button>
+          <n-button @click="showTestModal">
+            <template #icon>
+              <n-icon><ExperimentOutlined /></n-icon>
+            </template>
+            {{ $t('rule.testRule') }}
+          </n-button>
+        </n-space>
       </template>
 
       <template #transactionType="{ value }">
-        <a-tag :color="value === 'INCOME' ? 'green' : 'red'">
-          {{ value === 'INCOME' ? '收入' : '支出' }}
-        </a-tag>
+        <n-tag :type="value === 'INCOME' ? 'success' : 'error'" size="small" round :bordered="false">
+          {{ value === 'INCOME' ? $t('common.income') : $t('common.expense') }}
+        </n-tag>
       </template>
 
       <template #keywords="{ value }">
-        <a-tooltip :title="value">
-          <span class="keywords-text">{{ value }}</span>
-        </a-tooltip>
+        <n-tooltip trigger="hover">
+          <template #trigger>
+            <span class="keywords-text">{{ value }}</span>
+          </template>
+          {{ value }}
+        </n-tooltip>
       </template>
 
       <template #amount="{ value }">
-        <span v-if="value">¥{{ value }}</span>
-        <span v-else class="no-amount">未设置</span>
+        <span v-if="value" class="amount-text">¥{{ value }}</span>
+        <span v-else class="no-amount">{{ $t('rule.notSet') }}</span>
       </template>
     </DataTable>
 
     <!-- 编辑弹窗 -->
-    <a-modal
-      v-model:open="editModalVisible"
-      :title="editMode === 'create' ? '新增规则' : '编辑规则'"
-      width="600px"
-      @ok="handleSave"
-      @cancel="handleCancel"
-      :confirm-loading="saving"
+    <n-modal
+      v-model:show="editModalVisible"
+      :title="editMode === 'create' ? t('rule.createTitle') : t('rule.editTitle')"
+      preset="card"
+      class="form-modal"
+      :bordered="false"
     >
       <BaseForm
         ref="formRef"
@@ -57,137 +65,146 @@
         :loading="saving"
         :show-buttons="false"
       >
-        <a-form-item label="规则名称" name="ruleName">
-          <a-input
+        <n-form-item :label="$t('rule.name')" path="ruleName">
+          <n-input
             v-model:value="formData.ruleName"
-            placeholder="请输入规则名称"
+            :placeholder="$t('rule.namePlaceholder')"
           />
-        </a-form-item>
-        
-        <a-form-item label="关键词" name="keywords">
-          <a-textarea
+        </n-form-item>
+
+        <n-form-item :label="$t('rule.keywords')" path="keywords">
+          <n-input
             v-model:value="formData.keywords"
-            placeholder="请输入关键词，多个关键词用逗号分隔"
-            :rows="3"
+            type="textarea"
+            :placeholder="$t('rule.keywordsPlaceholder')"
+            :autos="{ minRows: 3, maxRows: 5 }"
           />
-        </a-form-item>
-        
-        <a-form-item label="交易类型" name="transactionType">
-          <a-radio-group v-model:value="formData.transactionType">
-            <a-radio value="EXPENSE">支出</a-radio>
-            <a-radio value="INCOME">收入</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        
-        <a-form-item label="分类" name="categoryId">
-          <a-select
+        </n-form-item>
+
+        <n-form-item :label="$t('rule.type')" path="transactionType">
+          <n-radio-group v-model:value="formData.transactionType">
+            <n-radio-button value="EXPENSE">{{ $t("common.expense") }}</n-radio-button>
+            <n-radio-button value="INCOME">{{ $t("common.income") }}</n-radio-button>
+          </n-radio-group>
+        </n-form-item>
+
+        <n-form-item :label="$t('rule.category')" path="categoryId">
+          <n-select
             v-model:value="formData.categoryId"
-            placeholder="请选择分类"
-            show-search
-            :filter-option="filterOption"
-          >
-            <a-select-option
-              v-for="category in categoryStore.categories"
-              :key="category.categoryId"
-              :value="category.categoryId"
-            >
-              {{ category.categoryName }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        
-        <a-form-item label="默认金额" name="amount">
-          <a-input-number
+            :options="categoryOptions"
+            :placeholder="$t('rule.categoryPlaceholder')"
+            filterable
+          />
+        </n-form-item>
+
+        <n-form-item :label="$t('rule.amount')" path="amount">
+          <n-input-number
             v-model:value="formData.amount"
             :min="0"
             :precision="2"
-            style="width: 100%"
-            placeholder="可选，不填则需要手动输入金额"
+            class="full-width"
+            :placeholder="$t('rule.amountPlaceholder')"
           />
-        </a-form-item>
+        </n-form-item>
       </BaseForm>
-    </a-modal>
+
+      <template #footer>
+        <n-space justify="end">
+          <n-button @click="handleCancel">{{ $t('common.cancel') }}</n-button>
+          <n-button type="primary" :loading="saving" @click="handleSave">{{ $t('common.save') }}</n-button>
+        </n-space>
+      </template>
+    </n-modal>
 
     <!-- 测试规则弹窗 -->
-    <a-modal
-      v-model:open="testModalVisible"
-      title="测试规则匹配"
-      width="500px"
-      @ok="handleTest"
-      @cancel="testModalVisible = false"
-      :confirm-loading="testing"
+    <n-modal
+      v-model:show="testModalVisible"
+      :title="$t('rule.testTitle')"
+      preset="card"
+      style="width: 500px; max-width: 92vw;"
+      :bordered="false"
     >
-      <a-form layout="vertical">
-        <a-form-item label="测试文本">
-          <a-textarea
+      <n-form label-placement="top">
+        <n-form-item :label="$t('rule.testText')">
+          <n-input
             v-model:value="testText"
-            placeholder="请输入要测试的记账文本，例如：今天午餐花了25元"
-            :rows="3"
+            type="textarea"
+            :placeholder="$t('rule.testTextPlaceholder')"
+            :autos="{ minRows: 3, maxRows: 5 }"
           />
-        </a-form-item>
-      </a-form>
-      
+        </n-form-item>
+      </n-form>
+
       <div v-if="testResult" class="test-result">
-        <a-divider>测试结果</a-divider>
-        <a-descriptions :column="1" size="small">
-          <a-descriptions-item label="是否匹配">
-            <a-tag :color="testResult.matched ? 'green' : 'red'">
-              {{ testResult.matched ? '匹配成功' : '未匹配' }}
-            </a-tag>
-          </a-descriptions-item>
-          <a-descriptions-item v-if="testResult.matchedRule" label="匹配规则">
+        <n-divider>{{ $t('rule.testResult') }}</n-divider>
+        <n-descriptions :column="1" size="small" label-placement="left">
+          <n-descriptions-item :label="$t('rule.testMatched')">
+            <n-tag :type="testResult.matched ? 'success' : 'error'" size="small" round :bordered="false">
+              {{ testResult.matched ? $t('rule.matched') : $t('rule.notMatched') }}
+            </n-tag>
+          </n-descriptions-item>
+          <n-descriptions-item v-if="testResult.matchedRule" :label="$t('rule.matchedRule')">
             {{ testResult.matchedRule.ruleName }}
-          </a-descriptions-item>
-          <a-descriptions-item label="结果说明">
+          </n-descriptions-item>
+          <n-descriptions-item :label="$t('rule.resultMessage')">
             {{ testResult.message }}
-          </a-descriptions-item>
-        </a-descriptions>
+          </n-descriptions-item>
+        </n-descriptions>
       </div>
-    </a-modal>
+
+      <template #footer>
+        <n-space justify="end">
+          <n-button @click="testModalVisible = false">{{ $t('common.close') }}</n-button>
+          <n-button type="primary" :loading="testing" @click="handleTest">{{ $t('common.test') }}</n-button>
+        </n-space>
+      </template>
+    </n-modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { message, Modal } from 'ant-design-vue'
+import { message, dialog } from '@/utils/naive'
+import { useI18n } from 'vue-i18n'
 import { PlusOutlined, ExperimentOutlined } from '@ant-design/icons-vue'
 
 import { DataTable, BaseForm } from '@/components'
 import { useRuleStore, useCategoryStore } from '@/stores'
 import type { Rule, CreateRuleDto, UpdateRuleDto } from '@/types'
 
+const { t } = useI18n()
 const ruleStore = useRuleStore()
 const categoryStore = useCategoryStore()
 
 // 表格配置
-const columns = [
+const columns = computed(() => [
   {
-    title: '规则名称',
+    title: t('rule.colName'),
     dataIndex: 'ruleName',
     key: 'ruleName'
   },
   {
-    title: '关键词',
+    title: t('rule.colKeywords'),
     dataIndex: 'keywords',
     key: 'keywords',
     ellipsis: true
   },
   {
-    title: '类型',
+    title: t('rule.colType'),
     dataIndex: 'transactionType',
     key: 'transactionType'
   },
   {
-    title: '默认金额',
+    title: t('rule.colAmount'),
     dataIndex: 'amount',
     key: 'amount'
   },
   {
-    title: '创建时间',
+    title: t('common.creationTime'),
     dataIndex: 'crTime',
     key: 'crTime'
   }
-]
+])
 
 // 响应式数据
 const editModalVisible = ref(false)
@@ -210,15 +227,15 @@ const formData = reactive({
 
 const formRules = {
   ruleName: [
-    { required: true, message: '请输入规则名称' },
-    { min: 1, max: 50, message: '规则名称长度在1-50个字符' }
+    { required: true, message: t('rule.nameRequired') },
+    { min: 1, max: 50, message: t('rule.nameLength') }
   ],
   keywords: [
-    { required: true, message: '请输入关键词' },
-    { min: 1, max: 200, message: '关键词长度在1-200个字符' }
+    { required: true, message: t('rule.keywordsRequired') },
+    { min: 1, max: 200, message: t('rule.keywordsLength') }
   ],
-  transactionType: [{ required: true, message: '请选择交易类型' }],
-  categoryId: [{ required: true, message: '请选择分类' }]
+  transactionType: [{ required: true, message: t('rule.typeRequired') }],
+  categoryId: [{ required: true, message: t('rule.categoryRequired') }]
 }
 
 // 计算属性
@@ -228,17 +245,17 @@ const paginationConfig = computed(() => ({
   total: ruleStore.pagination.total
 }))
 
-// 方法
-const filterOption = (input: string, option: any) => {
-  return option.children.toLowerCase().includes(input.toLowerCase())
-}
+const categoryOptions = computed(() =>
+  categoryStore.allCategories.map(c => ({ label: c.categoryName, value: c.categoryId }))
+)
 
+// 方法
 const handleSearch = (keyword: string) => {
   ruleStore.setFilters({ keyword })
   ruleStore.fetchRules()
 }
 
-const handleTableChange = (pagination: any, filters: any, sorter: any) => {
+const handleTableChange = (pagination: any) => {
   ruleStore.setPagination(pagination.current, pagination.pageSize)
   ruleStore.fetchRules()
 }
@@ -262,10 +279,12 @@ const handleEdit = (record: Rule) => {
 }
 
 const handleDelete = (record: Rule) => {
-  Modal.confirm({
-    title: '确认删除',
-    content: `确定要删除规则 "${record.ruleName}" 吗？`,
-    onOk: async () => {
+  dialog.warning({
+    title: t('rule.deleteTitle'),
+    content: t('rule.deleteContent', { name: record.ruleName }),
+    positiveText: t('rule.deletePositive'),
+    negativeText: t('common.cancel'),
+    onPositiveClick: async () => {
       await ruleStore.deleteRule(record.ruleId)
     }
   })
@@ -274,15 +293,17 @@ const handleDelete = (record: Rule) => {
 const handleSave = async () => {
   try {
     await formRef.value?.validate()
-    saving.value = true
-    
-    // 确保必填字段有值
-    if (formData.categoryId === undefined) {
-      message.error('请选择分类')
-      saving.value = false
-      return
-    }
-    
+  } catch (error) {
+    return
+  }
+
+  if (formData.categoryId === undefined) {
+    message.error(t('rule.categoryRequired'))
+    return
+  }
+
+  saving.value = true
+  try {
     const data = {
       ruleName: formData.ruleName,
       keywords: formData.keywords,
@@ -290,13 +311,13 @@ const handleSave = async () => {
       categoryId: formData.categoryId,
       amount: formData.amount
     }
-    
+
     if (editMode.value === 'create') {
       await ruleStore.createRule(data as CreateRuleDto)
     } else {
       await ruleStore.updateRule(currentRecord.value!.ruleId, data as UpdateRuleDto)
     }
-    
+
     editModalVisible.value = false
     resetForm()
   } catch (error) {
@@ -319,10 +340,10 @@ const showTestModal = () => {
 
 const handleTest = async () => {
   if (!testText.value.trim()) {
-    message.warning('请输入测试文本')
+    message.warning(t('rule.testTextRequired'))
     return
   }
-  
+
   try {
     testing.value = true
     const result = await ruleStore.testRule({ text: testText.value })
@@ -353,21 +374,17 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.rule-management {
-  padding: 24px;
-  padding-left: 70px; /* 为左上角的home图标留出空间 */
-}
-
 .keywords-text {
   display: inline-block;
   max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: default;
 }
 
 .no-amount {
-  color: #8c8c8c;
+  color: var(--text-3);
   font-style: italic;
 }
 
@@ -375,10 +392,7 @@ onMounted(async () => {
   margin-top: 16px;
 }
 
-@media (max-width: 768px) {
-  .rule-management {
-    padding: 16px;
-    padding-left: 60px; /* 移动端为home图标留出空间 */
-  }
+.full-width {
+  width: 100%;
 }
 </style>

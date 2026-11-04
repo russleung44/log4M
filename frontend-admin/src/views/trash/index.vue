@@ -1,8 +1,8 @@
 <template>
-  <div class="trash-management">
+  <div class="page trash-management">
     <div class="header-section">
-      <h2>账单回收站</h2>
-      <p class="hint">已删除的账单将在回收站保留，您可以恢复或彻底删除它们</p>
+      <h2>{{ $t('trash.title') }}</h2>
+      <p class="hint">{{ $t('trash.hint') }}</p>
     </div>
 
     <DataTable
@@ -10,34 +10,36 @@
       :data-source="trashBills"
       :loading="loading"
       :pagination="paginationConfig"
-      @change="handleTableChange"
-      @selection-change="handleSelectionChange"
+      row-key="billId"
       :show-search="false"
+      @change="handleTableChange"
     >
       <template #actions="{ selectedRows }">
-        <a-space>
-          <a-button
+        <n-space>
+          <n-button
             v-if="selectedRows.length > 0"
             type="primary"
-            @click="handleBatchRestore"
+            @click="handleBatchRestore(selectedRows)"
           >
-            恢复选中 ({{ selectedRows.length }})
-          </a-button>
-          <a-button
+            {{ $t('trash.restoreSelected', { n: selectedRows.length }) }}
+          </n-button>
+          <n-button
             v-if="selectedRows.length > 0"
-            danger
-            @click="handleBatchPermanentDelete"
+            type="error"
+            secondary
+            @click="handleBatchPermanentDelete(selectedRows)"
           >
-            彻底删除 ({{ selectedRows.length }})
-          </a-button>
-          <a-button
+            {{ $t('trash.permanentDeleteSelected', { n: selectedRows.length }) }}
+          </n-button>
+          <n-button
             v-if="trashBills.length > 0"
-            danger
+            type="error"
+            secondary
             @click="handleEmptyTrash"
           >
-            清空回收站
-          </a-button>
-        </a-space>
+            {{ $t('trash.emptyTrash') }}
+          </n-button>
+        </n-space>
       </template>
 
       <template #mdTime="{ value }">
@@ -45,9 +47,9 @@
       </template>
 
       <template #transactionType="{ value }">
-        <a-tag :color="value === 'INCOME' ? 'green' : 'red'">
-          {{ value === 'INCOME' ? '收入' : '支出' }}
-        </a-tag>
+        <n-tag :type="value === 'INCOME' ? 'success' : 'error'" size="small" round :bordered="false">
+          {{ value === 'INCOME' ? $t('common.income') : $t('common.expense') }}
+        </n-tag>
       </template>
 
       <template #amount="{ value, record }">
@@ -61,19 +63,19 @@
       </template>
 
       <template #action="{ record }">
-        <a-space>
-          <a-button type="link" size="small" @click="handleRestore(record)">
-            恢复
-          </a-button>
-          <a-popconfirm
-            title="彻底删除后无法恢复，确定要删除吗？"
-            @confirm="handlePermanentDelete(record)"
-          >
-            <a-button type="link" danger size="small">
-              彻底删除
-            </a-button>
-          </a-popconfirm>
-        </a-space>
+        <n-space :size="12" :wrap="false">
+          <n-button text type="primary" size="small" @click="handleRestore(record)">
+            {{ $t('trash.restore') }}
+          </n-button>
+          <n-popconfirm @positive-click="handlePermanentDelete(record)">
+            <template #trigger>
+              <n-button text type="error" size="small">
+                {{ $t('trash.permanentDelete') }}
+              </n-button>
+            </template>
+            {{ $t('trash.permanentDeleteTip') }}
+          </n-popconfirm>
+        </n-space>
       </template>
     </DataTable>
   </div>
@@ -81,61 +83,62 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { message, Modal } from 'ant-design-vue'
+import { message, dialog } from '@/utils/naive'
+import { useI18n } from 'vue-i18n'
 import dayjs from 'dayjs'
 
 import { DataTable } from '@/components'
 import { BillApi } from '@/api'
 import type { Bill, PageResult } from '@/types'
 
+const { t } = useI18n()
 const trashBills = ref<Bill[]>([])
 const loading = ref(false)
-const selectedRows = ref<Bill[]>([])
 const pagination = ref({
   current: 1,
   pageSize: 20,
   total: 0
 })
 
-const columns = [
+const columns = computed(() => [
   {
-    title: '删除时间',
+    title: t('trash.colDeleteTime'),
     dataIndex: 'mdTime',
     key: 'mdTime',
     width: 180
   },
   {
-    title: '日期',
+    title: t('bill.colDate'),
     dataIndex: 'billDate',
     key: 'billDate',
     width: 120
   },
   {
-    title: '备注',
+    title: t('bill.colNote'),
     dataIndex: 'note',
     key: 'note',
     ellipsis: true,
     width: 150
   },
   {
-    title: '金额',
+    title: t('bill.colAmount'),
     dataIndex: 'amount',
     key: 'amount',
     width: 100
   },
   {
-    title: '分类',
+    title: t('bill.colCategory'),
     dataIndex: 'categoryName',
     key: 'categoryName',
     width: 100
   },
   {
-    title: '类型',
+    title: t('bill.colType'),
     dataIndex: 'transactionType',
     key: 'transactionType',
     width: 80
   }
-]
+])
 
 const paginationConfig = computed(() => ({
   current: pagination.value.current,
@@ -167,13 +170,13 @@ const fetchTrashBills = async () => {
     if (response.code === 200 || response.code === 0) {
       const pageData = response.data as PageResult<Bill>
       trashBills.value = pageData.records
-      pagination.value.total = pageData.total
+      pagination.value.total = Number(pageData.total)
     } else {
-      message.error(response.message || '获取回收站列表失败')
+      message.error(response.message || t('trash.fetchFailed'))
     }
   } catch (error) {
     console.error('Failed to fetch trash bills:', error)
-    message.error('获取回收站列表失败')
+    message.error(t('trash.fetchFailed'))
   } finally {
     loading.value = false
   }
@@ -185,23 +188,19 @@ const handleTableChange = (pag: any) => {
   fetchTrashBills()
 }
 
-const handleSelectionChange = (keys: any[], rows: Bill[]) => {
-  selectedRows.value = rows
-}
-
 const handleRestore = async (record: Bill) => {
   try {
     loading.value = true
     const response = await BillApi.restoreBill(record.billId)
     if (response.code === 200 || response.code === 0) {
-      message.success('恢复成功')
+      message.success(t('trash.restoreSuccess'))
       await fetchTrashBills()
     } else {
-      message.error(response.message || '恢复失败')
+      message.error(response.message || t('trash.restoreFailed'))
     }
   } catch (error) {
     console.error('Failed to restore bill:', error)
-    message.error('恢复失败')
+    message.error(t('trash.restoreFailed'))
   } finally {
     loading.value = false
   }
@@ -212,38 +211,39 @@ const handlePermanentDelete = async (record: Bill) => {
     loading.value = true
     const response = await BillApi.permanentDeleteBill(record.billId)
     if (response.code === 200 || response.code === 0) {
-      message.success('已彻底删除')
+      message.success(t('trash.permanentDeleteSuccess'))
       await fetchTrashBills()
     } else {
-      message.error(response.message || '删除失败')
+      message.error(response.message || t('trash.permanentDeleteFailed'))
     }
   } catch (error) {
     console.error('Failed to permanent delete bill:', error)
-    message.error('删除失败')
+    message.error(t('trash.permanentDeleteFailed'))
   } finally {
     loading.value = false
   }
 }
 
-const handleBatchRestore = async () => {
-  Modal.confirm({
-    title: '批量恢复',
-    content: `确定要恢复选中的 ${selectedRows.value.length} 条账单吗？`,
-    onOk: async () => {
+const handleBatchRestore = async (rows: Bill[]) => {
+  dialog.warning({
+    title: t('trash.batchRestoreTitle'),
+    content: t('trash.batchRestoreContent', { n: rows.length }),
+    positiveText: t('trash.batchRestorePositive'),
+    negativeText: t('common.cancel'),
+    onPositiveClick: async () => {
       try {
         loading.value = true
-        const ids = selectedRows.value.map(row => row.billId)
+        const ids = rows.map(row => row.billId)
         const response = await BillApi.batchRestoreBills(ids)
         if (response.code === 200 || response.code === 0) {
-          message.success(`成功恢复 ${ids.length} 条账单`)
-          selectedRows.value = []
+          message.success(t('trash.batchRestoreSuccess', { n: ids.length }))
           await fetchTrashBills()
         } else {
-          message.error(response.message || '批量恢复失败')
+          message.error(response.message || t('trash.batchRestoreFailed'))
         }
       } catch (error) {
         console.error('Failed to batch restore bills:', error)
-        message.error('批量恢复失败')
+        message.error(t('trash.batchRestoreFailed'))
       } finally {
         loading.value = false
       }
@@ -251,26 +251,26 @@ const handleBatchRestore = async () => {
   })
 }
 
-const handleBatchPermanentDelete = () => {
-  Modal.confirm({
-    title: '批量彻底删除',
-    content: `彻底删除后无法恢复，确定要删除选中的 ${selectedRows.value.length} 条账单吗？`,
-    okType: 'danger',
-    onOk: async () => {
+const handleBatchPermanentDelete = (rows: Bill[]) => {
+  dialog.error({
+    title: t('trash.batchDeleteTitle'),
+    content: t('trash.batchDeleteContent', { n: rows.length }),
+    positiveText: t('trash.batchDeletePositive'),
+    negativeText: t('common.cancel'),
+    onPositiveClick: async () => {
       try {
         loading.value = true
-        const ids = selectedRows.value.map(row => row.billId)
+        const ids = rows.map(row => row.billId)
         const response = await BillApi.batchPermanentDeleteBills(ids)
         if (response.code === 200 || response.code === 0) {
-          message.success(`已彻底删除 ${ids.length} 条账单`)
-          selectedRows.value = []
+          message.success(t('trash.batchDeleteSuccess', { n: ids.length }))
           await fetchTrashBills()
         } else {
-          message.error(response.message || '批量删除失败')
+          message.error(response.message || t('trash.batchDeleteFailed'))
         }
       } catch (error) {
         console.error('Failed to batch permanent delete bills:', error)
-        message.error('批量删除失败')
+        message.error(t('trash.batchDeleteFailed'))
       } finally {
         loading.value = false
       }
@@ -279,30 +279,30 @@ const handleBatchPermanentDelete = () => {
 }
 
 const handleEmptyTrash = () => {
-  Modal.confirm({
-    title: '清空回收站',
-    content: '清空回收站后所有账单将被彻底删除，无法恢复。确定要清空吗？',
-    okType: 'danger',
-    onOk: async () => {
+  dialog.error({
+    title: t('trash.emptyTitle'),
+    content: t('trash.emptyContent'),
+    positiveText: t('trash.emptyPositive'),
+    negativeText: t('common.cancel'),
+    onPositiveClick: async () => {
       try {
         loading.value = true
         // 获取所有回收站账单的ID
         const allIds = trashBills.value.map(bill => bill.billId)
         if (allIds.length === 0) {
-          message.info('回收站已为空')
+          message.info(t('trash.emptyAlready'))
           return
         }
         const response = await BillApi.batchPermanentDeleteBills(allIds)
         if (response.code === 200 || response.code === 0) {
-          message.success('回收站已清空')
-          selectedRows.value = []
+          message.success(t('trash.emptySuccess'))
           await fetchTrashBills()
         } else {
-          message.error(response.message || '清空失败')
+          message.error(response.message || t('trash.emptyFailed'))
         }
       } catch (error) {
         console.error('Failed to empty trash:', error)
-        message.error('清空失败')
+        message.error(t('trash.emptyFailed'))
       } finally {
         loading.value = false
       }
@@ -316,40 +316,28 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.trash-management {
-  padding: 24px;
-  padding-left: 70px;
-}
-
 .header-section {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .header-section h2 {
-  margin-bottom: 8px;
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-1);
 }
 
 .hint {
-  color: #999;
-  font-size: 14px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 13px;
 }
 
-.amount-text {
-  font-weight: 600;
+.income {
+  color: var(--income);
 }
 
-.amount-text.income {
-  color: #52c41a;
-}
-
-.amount-text.expense {
-  color: #ff4d4f;
-}
-
-@media (max-width: 768px) {
-  .trash-management {
-    padding: 16px;
-    padding-left: 60px;
-  }
+.expense {
+  color: var(--expense);
 }
 </style>

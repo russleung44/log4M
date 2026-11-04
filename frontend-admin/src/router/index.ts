@@ -11,7 +11,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Dashboard',
     component: () => import('@/views/dashboard/index.vue'),
     meta: {
-      title: '仪表板'
+      title: 'layout.dashboard'
     }
   },
   {
@@ -19,7 +19,7 @@ const routes: RouteRecordRaw[] = [
     name: 'BillManagement',
     component: () => import('@/views/bill/index.vue'),
     meta: {
-      title: '账单管理'
+      title: 'layout.bills'
     }
   },
   {
@@ -27,7 +27,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Trash',
     component: () => import('@/views/trash/index.vue'),
     meta: {
-      title: '回收站'
+      title: 'layout.trash'
     }
   },
   {
@@ -35,7 +35,7 @@ const routes: RouteRecordRaw[] = [
     name: 'CategoryManagement',
     component: () => import('@/views/category/index.vue'),
     meta: {
-      title: '分类管理'
+      title: 'layout.categories'
     }
   },
   {
@@ -43,7 +43,15 @@ const routes: RouteRecordRaw[] = [
     name: 'RuleManagement',
     component: () => import('@/views/rule/index.vue'),
     meta: {
-      title: '规则管理'
+      title: 'layout.rules'
+    }
+  },
+  {
+    path: '/scheduled',
+    name: 'ScheduledBillManagement',
+    component: () => import('@/views/scheduled/index.vue'),
+    meta: {
+      title: 'layout.scheduled'
     }
   },
   {
@@ -51,18 +59,16 @@ const routes: RouteRecordRaw[] = [
     name: 'About',
     component: () => import('@/views/about/index.vue'),
     meta: {
-      title: '关于'
-    }
-  },
-  {
-    path: '/yearly-summary',
-    name: 'YearlySummary',
-    component: () => import('@/views/yearly-summary/index.vue'),
-    meta: {
-      title: '年度总结'
+      title: 'layout.about'
     }
   }
 ]
+
+// 未知路径兜底回仪表板（如旧书签 /yearly-summary）
+routes.push({
+  path: '/:pathMatch(.*)*',
+  redirect: '/dashboard'
+})
 
 const router = createRouter({
   history: createWebHistory(),

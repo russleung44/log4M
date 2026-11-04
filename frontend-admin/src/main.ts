@@ -2,10 +2,15 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import router from './router'
 import App from './App.vue'
+import i18n from './i18n'
+import './styles/global.css'
 
-// Ant Design Vue
-import Antd from 'ant-design-vue'
-import 'ant-design-vue/dist/reset.css'
+// Naive UI
+import naive from 'naive-ui'
+import dayjs from 'dayjs'
+import 'dayjs/locale/zh-cn'
+
+dayjs.locale('zh-cn')
 
 // 导入所有Ant Design Icons
 import * as Icons from '@ant-design/icons-vue'
@@ -21,7 +26,8 @@ Object.keys(Icons).forEach(key => {
 // 使用插件
 app.use(createPinia())
 app.use(router)
-app.use(Antd)
+app.use(i18n)
+app.use(naive)
 
 // 挂载应用
 app.mount('#app')

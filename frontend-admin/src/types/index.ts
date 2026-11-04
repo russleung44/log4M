@@ -2,6 +2,7 @@
 export interface ApiResponse<T = any> {
   code: number
   message: string
+  msg?: string
   data: T
 }
 
@@ -82,6 +83,14 @@ export interface Category {
   description?: string
   crTime: string
   upTime: string
+}
+
+export interface CategoryKeyword {
+  categoryKeywordId: number
+  categoryName: string
+  keyword: string
+  ignoreCase: boolean
+  sort: number
 }
 
 // 创建分类DTO
@@ -208,4 +217,47 @@ export interface YearlyMonthlyStatistics {
 // 批量删除DTO
 export interface BatchDeleteDto {
   ids: number[]
+}
+
+// 定时记账执行频率
+export enum FrequencyType {
+  DAILY = 'DAILY',
+  WORKDAYS = 'WORKDAYS',
+  WEEKLY = 'WEEKLY',
+  MONTHLY = 'MONTHLY'
+}
+
+// 定时记账接口
+export interface ScheduledBill {
+  scheduledBillId: number
+  name: string
+  accountId?: number
+  transactionType: TransactionType
+  amount: number
+  categoryId: number
+  note?: string
+  frequencyType: FrequencyType
+  dayOfWeek?: number
+  dayOfMonth?: number
+  executeTime: string
+  enabled: boolean
+  lastExecuteDate?: string
+  nextExecuteDate?: string
+  crTime: string
+  mdTime: string
+}
+
+// 保存定时记账DTO（创建/更新共用）
+export interface SaveScheduledBillDto {
+  name: string
+  accountId?: number
+  transactionType: TransactionType
+  amount: number
+  categoryId: number
+  note?: string
+  frequencyType: FrequencyType
+  dayOfWeek?: number
+  dayOfMonth?: number
+  executeTime: string
+  enabled?: boolean
 }

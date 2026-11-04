@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { message } from 'ant-design-vue'
+import { message } from '@/utils/naive'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 import { BillApi, type BillQueryParams } from '@/api'
 import type { Bill, CreateBillDto, UpdateBillDto, PageResult, TransactionType } from '@/types'
 
@@ -66,11 +69,11 @@ export const useBillStore = defineStore('bill', () => {
         pagination.value.current = pageData.current
         pagination.value.pageSize = pageData.size
       } else {
-        message.error(response.message || '获取账单列表失败')
+        message.error(response.message || t('store.billFetchListFailed'))
       }
     } catch (error) {
       console.error('Failed to fetch bills:', error)
-      message.error('获取账单列表失败')
+      message.error(t('store.billFetchListFailed'))
     } finally {
       loading.value = false
     }
@@ -85,12 +88,12 @@ export const useBillStore = defineStore('bill', () => {
         currentBill.value = response.data
         return response.data
       } else {
-        message.error(response.message || '获取账单详情失败')
+        message.error(response.message || t('store.billFetchDetailFailed'))
         return null
       }
     } catch (error) {
       console.error('Failed to fetch bill:', error)
-      message.error('获取账单详情失败')
+      message.error(t('store.billFetchDetailFailed'))
       return null
     } finally {
       loading.value = false
@@ -103,17 +106,17 @@ export const useBillStore = defineStore('bill', () => {
       const response = await BillApi.create(data)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('创建账单成功')
+        message.success(t('store.billCreateSuccess'))
         // 重新获取列表
         await fetchBills()
         return response.data
       } else {
-        message.error(response.message || '创建账单失败')
+        message.error(response.message || t('store.billCreateFailed'))
         return null
       }
     } catch (error) {
       console.error('Failed to create bill:', error)
-      message.error('创建账单失败')
+      message.error(t('store.billCreateFailed'))
       return null
     } finally {
       loading.value = false
@@ -126,17 +129,17 @@ export const useBillStore = defineStore('bill', () => {
       const response = await BillApi.update(id, data)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('更新账单成功')
+        message.success(t('store.billUpdateSuccess'))
         // 重新获取列表
         await fetchBills()
         return true
       } else {
-        message.error(response.message || '更新账单失败')
+        message.error(response.message || t('store.billUpdateFailed'))
         return false
       }
     } catch (error) {
       console.error('Failed to update bill:', error)
-      message.error('更新账单失败')
+      message.error(t('store.billUpdateFailed'))
       return false
     } finally {
       loading.value = false
@@ -149,17 +152,17 @@ export const useBillStore = defineStore('bill', () => {
       const response = await BillApi.delete(id)
       
       if (response.code === 200 || response.code === 0) {
-        message.success('删除账单成功')
+        message.success(t('store.billDeleteSuccess'))
         // 重新获取列表
         await fetchBills()
         return true
       } else {
-        message.error(response.message || '删除账单失败')
+        message.error(response.message || t('store.billDeleteFailed'))
         return false
       }
     } catch (error) {
       console.error('Failed to delete bill:', error)
-      message.error('删除账单失败')
+      message.error(t('store.billDeleteFailed'))
       return false
     } finally {
       loading.value = false
@@ -177,12 +180,12 @@ export const useBillStore = defineStore('bill', () => {
         await fetchBills()
         return true
       } else {
-        message.error(response.message || '批量删除账单失败')
+        message.error(response.message || t('store.billBatchDeleteFailed'))
         return false
       }
     } catch (error) {
       console.error('Failed to batch delete bills:', error)
-      message.error('批量删除账单失败')
+      message.error(t('store.billBatchDeleteFailed'))
       return false
     } finally {
       loading.value = false
