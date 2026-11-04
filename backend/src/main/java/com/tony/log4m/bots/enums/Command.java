@@ -33,6 +33,9 @@ public enum Command {
     RULES("rules", "规则列表", "rule"),
     RULE_ADD("rule_add", "添加规则", "rule", false),
 
+    // ==============scheduled===================
+    SCHEDULED("scheduled", "定时记账列表", "scheduled"),
+
     // ==============category===================
     CATEGORIES("categories", "分类列表", "category"),
     CATEGORY_ADD("category_add", "添加分类", "category", false),

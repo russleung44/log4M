@@ -50,7 +50,8 @@ public class SystemCommand implements CommandStrategy {
                 // 预算与规则
                 markup.addRow(
                         new InlineKeyboardButton("💰 设置预算").callbackData("help_budget::start"),
-                        new InlineKeyboardButton("➕ 快速添加规则").callbackData("help_rule::start")
+                        new InlineKeyboardButton("➕ 快速添加规则").callbackData("help_rule::start"),
+                        new InlineKeyboardButton("⏰ 添加定时记账").callbackData("help_scheduled::start")
                 );
                 // 本月/上月快捷查询
                 markup.addRow(

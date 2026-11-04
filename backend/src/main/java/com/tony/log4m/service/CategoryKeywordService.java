@@ -47,6 +47,30 @@ public class CategoryKeywordService extends ServiceImpl<CategoryKeywordMapper, C
         return new KeywordAddResult(KeywordAddStatus.CREATED, mapping);
     }
 
+    public List<CategoryKeyword> listByCategoryName(String categoryName) {
+        return lambdaQuery()
+                .eq(CategoryKeyword::getCategoryName, categoryName)
+                .orderByAsc(CategoryKeyword::getSort)
+                .orderByAsc(CategoryKeyword::getCategoryKeywordId)
+                .list();
+    }
+
+    public void renameCategory(String oldCategoryName, String newCategoryName) {
+        if (oldCategoryName.equals(newCategoryName)) {
+            return;
+        }
+        lambdaUpdate()
+                .eq(CategoryKeyword::getCategoryName, oldCategoryName)
+                .set(CategoryKeyword::getCategoryName, newCategoryName)
+                .update();
+    }
+
+    public void removeCategory(String categoryName) {
+        lambdaUpdate()
+                .eq(CategoryKeyword::getCategoryName, categoryName)
+                .remove();
+    }
+
     public Optional<String> matchCategory(String text) {
         if (StrUtil.isBlank(text)) {
             return Optional.empty();

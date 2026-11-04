@@ -9,6 +9,7 @@ import com.tony.log4m.bots.CommandHandler;
 import com.tony.log4m.bots.core.BotUtil;
 import com.tony.log4m.bots.core.RemarkSessionManager;
 import com.tony.log4m.bots.core.RuleKeywordSessionManager;
+import com.tony.log4m.bots.core.ScheduledSessionManager;
 import com.tony.log4m.exception.Log4mException;
 import com.tony.log4m.models.entity.Bill;
 import com.tony.log4m.models.entity.Rule;
@@ -34,6 +35,8 @@ public class MessageProcessor {
     private final CommandHandler commandHandler;
     private final RemarkSessionManager remarkSessionManager;
     private final RuleKeywordSessionManager ruleKeywordSessionManager;
+    private final ScheduledSessionManager scheduledSessionManager;
+    private final ScheduledWizardProcessor scheduledWizardProcessor;
     private final BillService billService;
     private final AccountService accountService;
     private final RuleService ruleService;
@@ -60,6 +63,15 @@ public class MessageProcessor {
                 bot.execute(new SendMessage(chatId, reply).replyMarkup(BotUtil.buildKeyboardMarkup("bill::" + billId)));
                 return;
             }
+        }
+
+        // 斜杠指令优先，不当作定时记账向导输入处理
+        if (scheduledSessionManager.isAwaitingAdd(chatId) && text != null && !text.startsWith("/")) {
+            SendMessage reply = scheduledWizardProcessor.handleText(chatId, text);
+            if (reply != null) {
+                bot.execute(reply);
+            }
+            return;
         }
 
         if (ruleKeywordSessionManager.isAwaitingKeyword(chatId)) {

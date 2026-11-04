@@ -12,16 +12,19 @@ import com.pengrad.telegrambot.request.SendMessage;
 import com.tony.log4m.bots.core.BotUtil;
 import com.tony.log4m.bots.core.RemarkSessionManager;
 import com.tony.log4m.bots.core.RuleKeywordSessionManager;
+import com.tony.log4m.bots.core.ScheduledSessionManager;
 import com.tony.log4m.bots.enums.Command;
 import com.tony.log4m.exception.Log4mException;
 import com.tony.log4m.models.entity.Account;
 import com.tony.log4m.models.entity.Bill;
 import com.tony.log4m.models.entity.Category;
 import com.tony.log4m.models.entity.Rule;
+import com.tony.log4m.models.entity.ScheduledBill;
 import com.tony.log4m.service.AccountService;
 import com.tony.log4m.service.BillService;
 import com.tony.log4m.service.CategoryService;
 import com.tony.log4m.service.RuleService;
+import com.tony.log4m.service.ScheduledBillService;
 import com.tony.log4m.utils.MoneyUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +51,9 @@ public class CallbackProcessor {
     private final RuleService ruleService;
     private final AccountService accountService;
     private final CategoryService categoryService;
+    private final ScheduledBillService scheduledBillService;
+    private final ScheduledSessionManager scheduledSessionManager;
+    private final ScheduledWizardProcessor scheduledWizardProcessor;
     private final RemarkSessionManager remarkSessionManager;
     private final RuleKeywordSessionManager ruleKeywordSessionManager;
 
@@ -110,6 +116,35 @@ public class CallbackProcessor {
         return "✅ 分类已删除";
     }
 
+    /**
+     * 定时记账详情（bot 消息展示）
+     */
+    private String buildScheduledDetails(String targetId) {
+        return scheduledBillService.buildBotDetails(scheduledBillService.getById(targetId));
+    }
+
+    /**
+     * 定时记账详情操作按钮：启停 / 立即执行 / 删除
+     */
+    private InlineKeyboardMarkup buildScheduledMarkup(String targetId) {
+        ScheduledBill job = scheduledBillService.getById(targetId);
+        boolean enabled = Boolean.TRUE.equals(job.getEnabled());
+
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        markup.addRow(
+                new InlineKeyboardButton(enabled ? "⏸ 停用" : "▶️ 启用").callbackData("scheduled_toggle::" + targetId),
+                new InlineKeyboardButton("⚡ 立即执行").callbackData("scheduled_run::" + targetId)
+        );
+        markup.addRow(new InlineKeyboardButton("🗑 删除").callbackData("scheduled_del::" + targetId));
+        return markup;
+    }
+
+    private String deleteScheduled(String targetId) {
+        ScheduledBill job = scheduledBillService.getOptById(targetId).orElseThrow();
+        job.deleteById();
+        return "✅ 定时记账[" + job.getName() + "]已删除";
+    }
+
     private String deleteBill(String recordId) {
         Bill bill = billService.getOptById(recordId).orElseThrow();
 
@@ -157,6 +192,17 @@ public class CallbackProcessor {
             case "bill_del" -> new CallbackResult(deleteBill(targetId), null);
             case "rule_del" -> new CallbackResult(deleteRule(targetId), null);
             case "category_del" -> new CallbackResult(deleteCategory(targetId), null);
+            case "scheduled" -> new CallbackResult(buildScheduledDetails(targetId), buildScheduledMarkup(targetId));
+            case "scheduled_toggle" -> {
+                scheduledBillService.toggleEnabled(targetId);
+                yield new CallbackResult(buildScheduledDetails(targetId), buildScheduledMarkup(targetId));
+            }
+            case "scheduled_run" -> {
+                scheduledBillService.executeNow(targetId);
+                yield new CallbackResult("✅ 已手动执行，账单已生成\n\n" + buildScheduledDetails(targetId),
+                        buildScheduledMarkup(targetId));
+            }
+            case "scheduled_del" -> new CallbackResult(deleteScheduled(targetId), null);
             case "bill_rule" -> createRuleFromBill(chatId, targetId);
             case "help_rule" -> showRecentBillsForRule();
             case "help_budget" -> showBudgetMenu();
@@ -164,6 +210,15 @@ public class CallbackProcessor {
             case "help_month" -> showMonthMenu("month");
             case "help_month_detail" -> showMonthMenu("month_detail");
             case "help_date" -> showDateMenu();
+            case "help_scheduled" -> {
+                var view = scheduledWizardProcessor.start(chatId);
+                yield new CallbackResult(view.text(), view.markup());
+            }
+            case "scheduled_cat", "scheduled_cat_pick", "scheduled_freq", "scheduled_day",
+                    "scheduled_month", "scheduled_confirm", "scheduled_cancel" -> {
+                var view = scheduledWizardProcessor.handleCallback(chatId, parts);
+                yield new CallbackResult(view.text(), view.markup());
+            }
             case "help_default_category" -> showCategoriesForDefault();
             case "help_set_default_category" -> setDefaultCategory(targetId);
             case "help_exec" -> handleHelpExec(parts);
