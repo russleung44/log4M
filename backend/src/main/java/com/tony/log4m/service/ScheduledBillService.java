@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.pengrad.telegrambot.TelegramBot;
+import com.pengrad.telegrambot.model.request.InlineKeyboardMarkup;
 import com.pengrad.telegrambot.request.SendMessage;
 import com.pengrad.telegrambot.response.BaseResponse;
 import com.tony.log4m.bots.core.BotUtil;
@@ -93,9 +94,10 @@ public class ScheduledBillService extends ServiceImpl<ScheduledBillMapper, Sched
             String text = "⏰ 定时记账[" + job.getName() + "]\n"
                     + BotUtil.getBillFormatted(bill, accountService.getBudget(),
                             billService.getAmountByMonth(bill.getBillMonth()));
+            InlineKeyboardMarkup markup = BotUtil.buildKeyboardMarkup("bill::" + bill.getBillId());
             for (User user : users) {
                 try {
-                    BaseResponse response = bot.execute(new SendMessage(user.getTgUserId(), text));
+                    BaseResponse response = bot.execute(new SendMessage(user.getTgUserId(), text).replyMarkup(markup));
                     if (!response.isOk()) {
                         log.warn("定时记账[{}]通知用户{}失败：{}", job.getName(), user.getTgUserId(), response.errorCode());
                     }
