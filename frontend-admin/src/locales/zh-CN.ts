@@ -370,8 +370,6 @@ export default {
     categoryDeleteFailed: '删除分类失败',
     // account
     accountFetchListFailed: '获取账户列表失败',
-    // user
-    userFetchListFailed: '获取用户列表失败',
     // scheduled
     scheduledFetchListFailed: '获取定时记账列表失败',
     scheduledCreateSuccess: '创建定时记账成功',

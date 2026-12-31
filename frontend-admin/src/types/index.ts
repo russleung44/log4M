@@ -161,18 +161,6 @@ export interface Account {
   upTime: string
 }
 
-// 用户接口
-export interface User {
-  userId: number
-  chatId: number
-  username?: string
-  firstName?: string
-  lastName?: string
-  languageCode?: string
-  crTime: string
-  upTime: string
-}
-
 // 统计数据接口
 export interface DailyStatistics {
   date: string

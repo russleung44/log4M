@@ -366,7 +366,6 @@ export default {
     categoryDeleteSuccess: 'Category deleted',
     categoryDeleteFailed: 'Failed to delete category',
     accountFetchListFailed: 'Failed to load accounts',
-    userFetchListFailed: 'Failed to load users',
     scheduledFetchListFailed: 'Failed to load scheduled bills',
     scheduledCreateSuccess: 'Scheduled bill created',
     scheduledCreateFailed: 'Failed to create scheduled bill',
