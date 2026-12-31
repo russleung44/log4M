@@ -5,6 +5,7 @@
 *.ipr
 
 ### VS Code ###
+.vscode/
 /.mvn/
 /src/test/
 /data/
