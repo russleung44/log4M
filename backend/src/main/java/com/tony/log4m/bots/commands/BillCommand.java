@@ -190,7 +190,11 @@ public class BillCommand implements CommandStrategy {
         return sb.toString();
     }
 
-    private String buildCategoryBreakdown(List<Bill> bills) {
+    public static String buildCategoryBreakdown(List<Bill> bills) {
+        return buildCategoryBreakdown(bills, 0);
+    }
+
+    public static String buildCategoryBreakdown(List<Bill> bills, int limit) {
         StringBuilder sb = new StringBuilder();
         Map<String, Double> categoryMap = bills.stream()
                 .collect(Collectors.groupingBy(
@@ -201,17 +205,20 @@ public class BillCommand implements CommandStrategy {
                 categoryMap.keySet().stream().mapToInt(String::length).max().orElse(10),
                 10
         );
-        categoryMap.entrySet().stream()
-                .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
-                .forEach(entry -> {
-                    String categoryName = entry.getKey();
-                    int padding = Math.max(0, categoryLength * 2 - calculateDisplayWidth(categoryName));
-                    sb.append(String.format("%s%s  ¥%.2f\n", categoryName, " ".repeat(padding), entry.getValue()));
-                });
+        var stream = categoryMap.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()));
+        if (limit > 0) {
+            stream = stream.limit(limit);
+        }
+        stream.forEach(entry -> {
+            String categoryName = entry.getKey();
+            int padding = Math.max(0, categoryLength * 2 - calculateDisplayWidth(categoryName));
+            sb.append(String.format("%s%s  ¥%.2f\n", categoryName, " ".repeat(padding), entry.getValue()));
+        });
         return sb.toString();
     }
 
-    private int calculateDisplayWidth(String str) {
+    private static int calculateDisplayWidth(String str) {
         if (str == null) return 0;
         int width = 0;
         for (char c : str.toCharArray()) {
