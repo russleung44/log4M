@@ -1,36 +1,46 @@
-### IntelliJ IDEA ###
-.idea
+### IDE / Editor ###
+.idea/
+.vscode/
 *.iws
 *.iml
 *.ipr
+*.sw*
 
-### VS Code ###
-.vscode/
-/.mvn/
-/src/test/
-/data/
-/.qoder/
-/.claude/
-/CLAUDE.md
+### Build & Dependencies ###
+target/
+dist/
+dist-ssr/
+node_modules/
+coverage/
+*.class
+*.jar
+*.war
 
-### Environment variables ###
+### Environment & Local Config ###
 .env
 .env.local
 .env.*.local
+.env.development
+.env.production
+*.local
+application-local.yml
+application-dev.yml
 
-### Logs ###
+### Data & Logs ###
+/data/
+*.db
+*.h2.db
+*.mv.db
+log/
+logs/
 *.log
 nohup.out
 
-### Data ###
-/data/
-
-### OS ###
+### OS & Misc ###
 .DS_Store
 Thumbs.db
-
-### Build ###
-target/
-dist/
-node_modules/
-frontend-admin/claude_code_env.sh
+/.mvn/
+/.qoder/
+/.claude/
+/CLAUDE.md
+web/claude_code_env.sh

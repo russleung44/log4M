@@ -1,5 +1,5 @@
 {
-  "name": "log4m-frontend-admin",
+  "name": "log4m-web",
   "version": "1.0.0",
   "type": "module",
   "scripts": {

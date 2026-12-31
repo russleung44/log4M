@@ -136,12 +136,12 @@ git clone https://github.com/your-username/log4M.git
 cd log4M
 
 # 启动后端
-cd backend
+cd server
 mvn clean package
 java -jar target/log4M.jar
 
 # 启动前端
-cd frontend-admin
+cd web
 npm install
 npm run dev</code></pre>
           </n-card>

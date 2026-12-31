@@ -19,7 +19,7 @@
     </properties>
 
     <modules>
-        <module>backend</module>
+        <module>server</module>
     </modules>
 
     <build>
