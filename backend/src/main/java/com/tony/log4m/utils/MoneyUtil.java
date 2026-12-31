@@ -98,6 +98,4 @@ public class MoneyUtil {
     public record Result(String text, LocalDate date) {
     }
 
-    ;
-
 }

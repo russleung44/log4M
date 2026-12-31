@@ -6,22 +6,14 @@ import com.pengrad.telegrambot.model.request.InlineKeyboardMarkup;
 import com.tony.log4m.exception.Log4mException;
 import com.tony.log4m.models.entity.Bill;
 import com.tony.log4m.utils.MoneyUtil;
-import lombok.extern.slf4j.Slf4j;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
  * @author Tony
  * @since 4/18/2025
  */
-@Slf4j
 public class BotUtil {
-
-    public static InlineKeyboardMarkup createButton(String text, String callbackPrefix, Serializable targetId) {
-        InlineKeyboardButton inlineKeyboardButton = new InlineKeyboardButton(text).callbackData(callbackPrefix + "::" + targetId);
-        return new InlineKeyboardMarkup(inlineKeyboardButton);
-    }
 
     public static String getBillFormatted(Bill bill, BigDecimal budget, BigDecimal monthAmount) {
         String template = """

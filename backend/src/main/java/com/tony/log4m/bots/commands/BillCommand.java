@@ -2,6 +2,7 @@ package com.tony.log4m.bots.commands;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.util.StrUtil;
 import com.pengrad.telegrambot.model.request.InlineKeyboardButton;
 import com.pengrad.telegrambot.model.request.InlineKeyboardMarkup;
 import com.pengrad.telegrambot.request.SendMessage;
@@ -43,18 +44,29 @@ public class BillCommand implements CommandStrategy {
             accountService.getOrCreateDefaultAccount().setBudget(new BigDecimal(param)).updateById();
             return new SendMessage(chatId, "预算设置成功");
         }
+        QueryView view = buildQueryView(command, param);
+        return new SendMessage(chatId, view.text()).replyMarkup(view.markup());
+    }
+
+    public QueryView buildQueryView(Command command, String param) {
         List<Bill> bills = fetchBillsByCommand(command, param);
+        return new QueryView(generateTemplate(command, param, bills), createKeyboardMarkup(command, param, bills));
+    }
 
-        // 生成消息模板
-        String template = generateTemplate(command, param, bills);
+    public QueryView buildYearView(int year, String viewType) {
+        List<Bill> bills = billService.lambdaQuery()
+                .likeRight(Bill::getBillMonth, String.valueOf(year))
+                .list();
+        BigDecimal total = calculateTotalAmount(bills);
 
-        // 生成键盘按钮
-        InlineKeyboardMarkup inlineKeyboardMarkup = createKeyboardMarkup(command, param, bills);
-
-        // 构建发送消息对象
-        SendMessage sendMessage = new SendMessage(chatId, template);
-        sendMessage.replyMarkup(inlineKeyboardMarkup);
-        return sendMessage;
+        StringBuilder template = new StringBuilder();
+        template.append(String.format("%d年度统计总计：%.2f元%n---------%n", year, total));
+        if ("month".equals(viewType)) {
+            template.append("按月统计\n---------\n").append(buildMonthlyBreakdown(bills, year));
+        } else if ("category".equals(viewType)) {
+            template.append("按分类统计\n---------\n").append(buildCategoryBreakdown(bills));
+        }
+        return new QueryView(template.toString(), buildYearKeyboard(year));
     }
 
     /**
@@ -99,17 +111,12 @@ public class BillCommand implements CommandStrategy {
                         .orderByAsc(Bill::getBillDate)
                         .orderByAsc(Bill::getBillId)
                         .list();
-                case YEAR -> {
-                    int year = (param != null && !param.isEmpty()) ?
-                            Integer.parseInt(param) : LocalDate.now().getYear();
-                    String yearPrefix = String.valueOf(year);
-                    yield billService.lambdaQuery()
-                            .likeRight(Bill::getBillMonth, yearPrefix)
-                            .orderByAsc(Bill::getBillMonth)
-                            .orderByAsc(Bill::getBillDate)
-                            .orderByAsc(Bill::getBillId)
-                            .list();
-                }
+                case YEAR -> billService.lambdaQuery()
+                        .likeRight(Bill::getBillMonth, String.valueOf(resolveYear(param)))
+                        .orderByAsc(Bill::getBillMonth)
+                        .orderByAsc(Bill::getBillDate)
+                        .orderByAsc(Bill::getBillId)
+                        .list();
                 default -> new ArrayList<>();
             };
         } catch (Exception e) {
@@ -141,6 +148,7 @@ public class BillCommand implements CommandStrategy {
 
         switch (command) {
             case MONTH_SUMMARY_QUERY, MONTH_DETAIL_QUERY, DATE_QUERY -> description = param;
+            case YEAR -> description = resolveYear(param) + "年度";
             default -> description = command.getDesc();
         }
 
@@ -149,72 +157,58 @@ public class BillCommand implements CommandStrategy {
 
         switch (command) {
             case YEAR -> {
-                int year = (param != null && !param.isEmpty()) ?
-                        Integer.parseInt(param) : LocalDate.now().getYear();
-
-                // 默认视图：按月统计
-                template.append("按月统计\n---------\n");
-
-                Map<String, BigDecimal> monthlyTotals = bills.stream()
-                        .collect(Collectors.groupingBy(
-                                Bill::getBillMonth,
-                                Collectors.reducing(
-                                        BigDecimal.ZERO,
-                                        Bill::getAmount,
-                                        BigDecimal::add
-                                )
-                        ));
-
-                for (int month = 1; month <= 12; month++) {
-                    String monthKey = String.format("%d%02d", year, month);
-                    BigDecimal monthTotal = monthlyTotals.getOrDefault(monthKey, BigDecimal.ZERO);
-                    String monthName = String.format("%d年%d月", year, month);
-                    int padding = Math.max(0, 12 - calculateDisplayWidth(monthName));
-                    template.append(String.format("%s%s  ¥%.2f\n",
-                            monthName, " ".repeat(padding), monthTotal));
-                }
-
-                template.append("\n💡 点击下方按钮切换视图");
+                int year = resolveYear(param);
+                template.append("按月统计\n---------\n")
+                        .append(buildMonthlyBreakdown(bills, year))
+                        .append("\n💡 点击下方按钮切换视图");
             }
-            case MONTH_SUMMARY_QUERY, LAST_MONTH_SUMMARY, THIS_MONTH_SUMMARY -> {
-                // 按账单分类统计金额
-                Map<String, Double> categoryMap = bills.stream()
-                        .collect(Collectors.groupingBy(
-                                Bill::getCategoryName,
-                                Collectors.summingDouble(b -> b.getAmount().doubleValue())
-                        ));
-
-                // 如果分类为空，则替换为“未分类”
-                if (categoryMap.containsKey(null) || categoryMap.containsKey("")) {
-                    double unclassifiedAmount = categoryMap.getOrDefault(null, 0.0) +
-                            categoryMap.getOrDefault("", 0.0);
-                    categoryMap.put("未分类", unclassifiedAmount);
-                    categoryMap.remove(null);
-                    categoryMap.remove("");
-                }
-
-                // 找出最长分类名的长度，用于对齐
-                int maxCategoryLength = categoryMap.keySet().stream()
-                        .mapToInt(String::length)
-                        .max()
-                        .orElse(10);
-
-                // 最小宽度是10
-                int categoryLength = Math.max(maxCategoryLength, 10);
-
-                // 按金额排序后添加到模板中
-                categoryMap.entrySet().stream()
-                        .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
-                        .forEach(entry -> {
-                            String categoryName = entry.getKey();
-                            int padding = Math.max(0, categoryLength * 2 - calculateDisplayWidth(categoryName));
-                            template.append(String.format("%s%s  ¥%.2f\n", categoryName, " ".repeat(padding), entry.getValue()));
-
-                        });
-            }
+            case MONTH_SUMMARY_QUERY, LAST_MONTH_SUMMARY, THIS_MONTH_SUMMARY ->
+                    template.append(buildCategoryBreakdown(bills));
         }
 
         return template.toString();
+    }
+
+    private int resolveYear(String param) {
+        return (param != null && !param.isEmpty()) ? Integer.parseInt(param) : LocalDate.now().getYear();
+    }
+
+    private String buildMonthlyBreakdown(List<Bill> bills, int year) {
+        StringBuilder sb = new StringBuilder();
+        Map<String, BigDecimal> monthlyTotals = bills.stream()
+                .collect(Collectors.groupingBy(
+                        Bill::getBillMonth,
+                        Collectors.reducing(BigDecimal.ZERO, Bill::getAmount, BigDecimal::add)
+                ));
+        for (int month = 1; month <= 12; month++) {
+            String monthKey = String.format("%d%02d", year, month);
+            BigDecimal monthTotal = monthlyTotals.getOrDefault(monthKey, BigDecimal.ZERO);
+            String monthName = String.format("%d年%d月", year, month);
+            int padding = Math.max(0, 12 - calculateDisplayWidth(monthName));
+            sb.append(String.format("%s%s  ¥%.2f\n", monthName, " ".repeat(padding), monthTotal));
+        }
+        return sb.toString();
+    }
+
+    private String buildCategoryBreakdown(List<Bill> bills) {
+        StringBuilder sb = new StringBuilder();
+        Map<String, Double> categoryMap = bills.stream()
+                .collect(Collectors.groupingBy(
+                        b -> StrUtil.blankToDefault(b.getCategoryName(), "未分类"),
+                        Collectors.summingDouble(b -> b.getAmount().doubleValue())
+                ));
+        int categoryLength = Math.max(
+                categoryMap.keySet().stream().mapToInt(String::length).max().orElse(10),
+                10
+        );
+        categoryMap.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
+                .forEach(entry -> {
+                    String categoryName = entry.getKey();
+                    int padding = Math.max(0, categoryLength * 2 - calculateDisplayWidth(categoryName));
+                    sb.append(String.format("%s%s  ¥%.2f\n", categoryName, " ".repeat(padding), entry.getValue()));
+                });
+        return sb.toString();
     }
 
     private int calculateDisplayWidth(String str) {
@@ -236,28 +230,7 @@ public class BillCommand implements CommandStrategy {
     private InlineKeyboardMarkup createKeyboardMarkup(Command command, String param, List<Bill> bills) {
         switch (command) {
             case YEAR -> {
-                int year = (param != null && !param.isEmpty()) ?
-                        Integer.parseInt(param) : LocalDate.now().getYear();
-
-                InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
-
-                // 视图切换按钮
-                markup.addRow(
-                        new InlineKeyboardButton("📊 按月查看")
-                                .callbackData("year_view::" + year + "::month"),
-                        new InlineKeyboardButton("📈 按分类查看")
-                                .callbackData("year_view::" + year + "::category")
-                );
-
-                // 年份导航
-                markup.addRow(
-                        new InlineKeyboardButton("◀ " + (year - 1))
-                                .callbackData("help_exec::year::" + (year - 1)),
-                        new InlineKeyboardButton((year + 1) + " ▶")
-                                .callbackData("help_exec::year::" + (year + 1))
-                );
-
-                return markup;
+                return buildYearKeyboard(resolveYear(param));
             }
             case MONTH_SUMMARY_QUERY, LAST_MONTH_SUMMARY, THIS_MONTH_SUMMARY -> {
                 return new InlineKeyboardMarkup();
@@ -265,24 +238,36 @@ public class BillCommand implements CommandStrategy {
         }
         InlineKeyboardMarkup inlineKeyboardMarkup = new InlineKeyboardMarkup();
         for (Bill bill : bills) {
-            String billFormatted = formatBillForButton(bill);
-            InlineKeyboardButton button = new InlineKeyboardButton();
-            button.setText(billFormatted);
-            button.setCallbackData("bill::" + bill.getBillId());
+            InlineKeyboardButton button = new InlineKeyboardButton(formatBillForButton(bill))
+                    .callbackData("bill::" + bill.getBillId());
             inlineKeyboardMarkup.addRow(button);
         }
         return inlineKeyboardMarkup;
     }
 
+    private InlineKeyboardMarkup buildYearKeyboard(int year) {
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        markup.addRow(
+                new InlineKeyboardButton("📊 按月查看").callbackData("year_view::" + year + "::month"),
+                new InlineKeyboardButton("📈 按分类查看").callbackData("year_view::" + year + "::category")
+        );
+        markup.addRow(
+                new InlineKeyboardButton("◀ " + (year - 1)).callbackData("help_exec::year::" + (year - 1)),
+                new InlineKeyboardButton((year + 1) + " ▶").callbackData("help_exec::year::" + (year + 1))
+        );
+        return markup;
+    }
 
     private String formatBillForButton(Bill bill) {
         return "%s ¥%s %s %s"
                 .formatted(
                         bill.getBillDate(),
                         bill.getAmount().stripTrailingZeros().toPlainString(),
-                        bill.getNote(),
-                        bill.getCategoryName()
+                        StrUtil.nullToEmpty(bill.getNote()),
+                        StrUtil.nullToEmpty(bill.getCategoryName())
                 );
     }
+
+    public record QueryView(String text, InlineKeyboardMarkup markup) {}
 }
 
